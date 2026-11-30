@@ -261,6 +261,10 @@ export default function SessionRoomPage() {
   const [sessionData, setSessionData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Email-link join: a mentee can open the link before the mentor has started
+  // the session. Show a waiting screen and re-check every few seconds.
+  const [waitingForMentor, setWaitingForMentor] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
   const [peerNotified, setPeerNotified] = useState(false);
   const hasJoinedRef = useRef(false);
 
@@ -343,9 +347,12 @@ export default function SessionRoomPage() {
 
   useEffect(() => {
     if (!sessionId) return;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
     const fetchSession = async () => {
       try {
-        setLoading(true);
+        // Do not flash the loading screen again on silent waiting-room retries.
+        if (retryTick === 0) setLoading(true);
 
         // ✅ FIX: this room hosts BOTH 1:1 sessions AND group sessions
         // (group sessions route here from BookingsPage's "Start" flow).
@@ -371,6 +378,17 @@ export default function SessionRoomPage() {
             normalized = endedRes?.data ?? endedRes;
             setEndedByCheck(true);
             setSessionData(normalized);
+            return;
+          }
+          // Email-link join: the mentee opened the link before the mentor started
+          // the session. The backend says "The mentor has not started this session
+          // yet." Previously this fell through to the group/senior lookups and
+          // showed a confusing "Senior Session not found" error. Wait and retry.
+          if (msg.includes('mentor has not started')) {
+            if (!cancelled) {
+              setWaitingForMentor(true);
+              retryTimer = setTimeout(() => setRetryTick((t) => t + 1), 5000);
+            }
             return;
           }
           if (
@@ -403,17 +421,51 @@ export default function SessionRoomPage() {
           }
         }
 
+        // Email-link join for the mentor: the in-app flow always calls "Start"
+        // before opening the room, the email link does not. If the 1:1 session is
+        // still confirmed, start it now so the mentee is allowed in. (A mentee can
+        // never reach this point with a confirmed session, the backend blocks
+        // them until the mentor has started.) The backend enforces the start
+        // window, so "too early" / "expired" are shown to the user as before.
+        const normalizedStatus = String(normalized?.status || '').toLowerCase();
+        const isGroupSession = String(normalized?.sessionType || '').toLowerCase().includes('group');
+        if (
+          !isGroupSession &&
+          (normalizedStatus === 'confirmed' || normalizedStatus === 'rescheduled')
+        ) {
+          try {
+            await SessionService.startSession(sessionId, bookingId || undefined);
+            normalized = { ...normalized, status: 'in_progress' };
+          } catch (startErr: any) {
+            const startMsg = (startErr?.message || '').toLowerCase();
+            if (startMsg.includes('too early') || startMsg.includes('expired')) {
+              throw startErr;
+            }
+            // Not a regular mentor session / not the mentor: keep the old behaviour.
+            console.warn('[SessionRoom] auto-start skipped:', startErr?.message);
+          }
+        }
+
         console.log('[SessionRoom] normalized sessionData:', normalized);
+        if (cancelled) return;
+        setWaitingForMentor(false);
         setSessionData(normalized);
       } catch (err: any) {
         console.error('[SessionRoom] fetch error (both 1:1 and group):', err);
-        setLoadError(err.message || 'Failed to load session.');
+        if (!cancelled) {
+          setWaitingForMentor(false);
+          setLoadError(err.message || 'Failed to load session.');
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchSession();
-  }, [sessionId, bookingId]);
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [sessionId, bookingId, retryTick]);
 
   useEffect(() => {
     if (sessionData && currentUserId && !endedByCheck && !hasJoinedRef.current) {
@@ -739,6 +791,18 @@ export default function SessionRoomPage() {
     return (
       <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f6ede8' }}>
         <p style={{ color: '#4a3728' }}>Loading session...</p>
+      </div>
+    );
+  }
+
+  if (waitingForMentor && !sessionData) {
+    return (
+      <div style={{ display: 'flex', height: '100vh', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, backgroundColor: '#f6ede8', padding: 24, textAlign: 'center' }}>
+        <p style={{ color: '#4a3728', fontSize: 18, fontWeight: 600, margin: 0 }}>Waiting for the mentor to start the session</p>
+        <p style={{ color: '#8a7a6a', fontSize: 14, margin: 0 }}>You will join automatically as soon as the mentor starts. Please keep this page open.</p>
+        <button onClick={() => router.back()} style={{ borderRadius: 6, backgroundColor: '#4a3728', padding: '8px 16px', color: 'white', border: 'none' }}>
+          Go Back
+        </button>
       </div>
     );
   }
