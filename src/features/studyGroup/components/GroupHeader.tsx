@@ -40,7 +40,7 @@ const GroupHeader = () => {
   ];
 
   return (
-    <div className="relative overflow-visible py-3 sm:py-5 lg:py-6">
+    <div className="relative overflow-visible pt-2 sm:pt-3 lg:pt-4 pb-1 sm:pb-1.5">
       <section className="w-full relative">
         <div className="relative overflow-visible rounded-3xl border border-white/75 bg-gradient-to-br from-[#fbf7f2]/85 via-[#f4ece3]/80 to-[#eadfd3]/75 backdrop-blur-2xl shadow-[0_20px_50px_-24px_rgba(74,55,40,0.2)] ring-1 ring-inset ring-white/60">
           {/* Clipped decorative background layer so ambient elements never overflow the rounded card */}
@@ -56,27 +56,27 @@ const GroupHeader = () => {
             />
           </div>
 
-          <div className="relative flex flex-col items-center justify-center px-4 sm:px-8 lg:px-12 py-7 sm:py-10 lg:py-12">
-            <div className="flex flex-col gap-6 sm:gap-7 max-w-4xl mx-auto text-center z-[100] w-full">
+          <div className="relative flex flex-col items-center justify-center px-4 sm:px-7 lg:px-10 py-5 sm:py-6 lg:py-7">
+            <div className="flex flex-col gap-4 sm:gap-5 max-w-4xl mx-auto text-center z-[100] w-full">
               {/* Heading Area */}
-              <div className="space-y-3.5 sm:space-y-4">
-                <div className="inline-flex items-center gap-2 bg-white/75 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-[#8b7355]/20 shadow-[0_2px_10px_-2px_rgba(74,55,40,0.08)]">
-                  <span className="flex items-center justify-center w-5 h-5 rounded-full bg-[#8b7355]/15 text-[#4a3728]">
-                    <GraduationCap className="w-3.5 h-3.5" />
+              <div className="space-y-2 sm:space-y-2.5">
+                <div className="inline-flex items-center gap-2 bg-white/75 backdrop-blur-md px-3 py-1 rounded-full border border-[#8b7355]/20 shadow-[0_2px_10px_-2px_rgba(74,55,40,0.08)]">
+                  <span className="flex items-center justify-center w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#8b7355]/15 text-[#4a3728]">
+                    <GraduationCap className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                   </span>
                   <span className="text-[#4a3728] font-semibold text-xs sm:text-sm tracking-wide">
                     Discover &amp; Learn Together
                   </span>
                 </div>
 
-                <h1 className="text-3xl sm:text-5xl lg:text-[3.25rem] font-extrabold tracking-[-0.025em] text-[#3a2a1e] leading-[1.12]">
+                <h1 className="text-2xl sm:text-4xl lg:text-[2.625rem] font-extrabold tracking-[-0.025em] text-[#3a2a1e] leading-[1.12]">
                   Find Your{' '}
                   <span className="block sm:inline bg-gradient-to-r from-[#4a3728] via-[#8b7355] to-[#6b5847] bg-clip-text text-transparent">
                     Study Group
                   </span>
                 </h1>
 
-                <p className="mx-auto max-w-xl text-sm sm:text-base lg:text-[17px] text-[#6b5847]/90 font-medium leading-relaxed">
+                <p className="mx-auto max-w-xl text-sm sm:text-[15px] lg:text-base text-[#6b5847]/90 font-medium leading-relaxed">
                   Connect with{' '}
                   <span className="text-[#4a3728] font-semibold">passionate learners</span>,
                   collaborate on projects, and reach your{' '}
@@ -85,7 +85,7 @@ const GroupHeader = () => {
               </div>
 
               {/* Search — controlled by Redux */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 relative w-full max-w-2xl mx-auto" style={{ zIndex: 100 }}>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 relative w-full max-w-2xl mx-auto" style={{ zIndex: 100 }}>
                 <div className="flex-1 relative group">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b7355]/70 group-focus-within:text-[#4a3728] transition-colors duration-200 pointer-events-none">
                     <Search className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
@@ -99,7 +99,7 @@ const GroupHeader = () => {
                     }}
                     onFocus={() => setIsDropdownOpen(true)}
                     placeholder="Search by topic, university, subject..."
-                    className="w-full h-12 sm:h-[52px] pl-11 pr-4 text-left rounded-2xl bg-white/95 text-[#2c1e16] border border-[#dfd5ca] hover:border-[#c9b9a8] focus:border-[#8b7355] focus:bg-white focus:ring-4 focus:ring-[#8b7355]/15 outline-none transition-all duration-200 placeholder:text-[#9c8777] shadow-[0_6px_20px_-6px_rgba(74,55,40,0.12)] text-sm sm:text-base font-medium"
+                    className="w-full h-11 sm:h-12 pl-11 pr-4 text-left rounded-2xl bg-white/95 text-[#2c1e16] border border-[#dfd5ca] hover:border-[#c9b9a8] focus:border-[#8b7355] focus:bg-white focus:ring-4 focus:ring-[#8b7355]/15 outline-none transition-all duration-200 placeholder:text-[#9c8777] shadow-[0_6px_20px_-6px_rgba(74,55,40,0.12)] text-sm sm:text-base font-medium"
                   />
                 </div>
                 <button
@@ -108,7 +108,7 @@ const GroupHeader = () => {
                     setIsFilterOpen(true);
                     setIsDropdownOpen(false); // close search dropdown when filter opens
                   }}
-                  className="inline-flex items-center justify-center gap-2 h-12 sm:h-[52px] px-6 sm:px-7 rounded-2xl bg-gradient-to-b from-[#6b5847] to-[#4a3728] hover:from-[#5c4a3b] hover:to-[#3b2b1f] text-white font-semibold text-sm sm:text-base shadow-[0_8px_20px_-6px_rgba(74,55,40,0.42)] hover:shadow-[0_12px_24px_-6px_rgba(74,55,40,0.5)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 h-11 sm:h-12 px-5 sm:px-6 rounded-2xl bg-gradient-to-b from-[#6b5847] to-[#4a3728] hover:from-[#5c4a3b] hover:to-[#3b2b1f] text-white font-semibold text-sm sm:text-base shadow-[0_8px_20px_-6px_rgba(74,55,40,0.42)] hover:shadow-[0_12px_24px_-6px_rgba(74,55,40,0.5)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 whitespace-nowrap cursor-pointer"
                 >
                   <Compass className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
                   <span>Explore Groups</span>
@@ -126,11 +126,11 @@ const GroupHeader = () => {
               </div>
 
               {/* Stats */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-3.5 w-full max-w-3xl mx-auto pt-1">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 w-full max-w-3xl mx-auto">
                 {statItems.map((stat) => (
                   <div
                     key={stat.label}
-                    className="group/stat flex flex-col items-center justify-center gap-1.5 bg-white/75 hover:bg-white/95 backdrop-blur-md px-3.5 py-4 rounded-2xl border border-white/80 hover:border-[#8b7355]/25 shadow-[0_4px_16px_-6px_rgba(74,55,40,0.08)] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.16)] hover:-translate-y-0.5 transition-all duration-200"
+                    className="group/stat flex flex-col items-center justify-center gap-1 bg-white/75 hover:bg-white/95 backdrop-blur-md px-3 py-2.5 sm:py-3 rounded-2xl border border-white/80 hover:border-[#8b7355]/25 shadow-[0_4px_16px_-6px_rgba(74,55,40,0.08)] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.16)] hover:-translate-y-0.5 transition-all duration-200"
                   >
                     <div className="flex items-center gap-1.5">
                       {stat.live ? (
@@ -139,11 +139,11 @@ const GroupHeader = () => {
                           <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
                         </span>
                       ) : (
-                        <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#8b7355]/10 group-hover/stat:bg-[#8b7355]/15 transition-colors">
+                        <span className="flex items-center justify-center w-5 h-5 rounded-lg bg-[#8b7355]/10 group-hover/stat:bg-[#8b7355]/15 transition-colors">
                           {stat.icon}
                         </span>
                       )}
-                      <span className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-[#3a2a1e] tabular-nums leading-none">
+                      <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#3a2a1e] tabular-nums leading-none">
                         {stat.value}
                       </span>
                     </div>
