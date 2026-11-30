@@ -86,7 +86,7 @@ function SessionCard({ session, onEdit, onDeleteClick }: { session: ISeniorSessi
   }
 
   return (
-    <div className="flex flex-col md:flex-row gap-6 p-6 bg-white rounded-[24px] border border-[#e0d8cf] shadow-sm hover:shadow-md transition-shadow relative group min-h-[220px]">
+    <div className="flex flex-col md:flex-row gap-4 sm:gap-6 p-4 sm:p-6 bg-white rounded-2xl sm:rounded-[24px] border border-[#e0d8cf] shadow-sm hover:shadow-md transition-shadow relative group min-h-[200px]">
       
       {/* LEFT: Thumbnail Block (Fixed size 220-240px wide) */}
       <div className={`w-full md:w-[220px] lg:w-[240px] aspect-video md:aspect-auto md:h-auto rounded-[16px] shrink-0 flex flex-col items-center justify-center ${!session.thumbnailImage ? 'bg-[#fffbeb]' : 'bg-gray-100'} relative overflow-hidden border border-[#e0d8cf]/50 ${!session.thumbnailImage ? 'p-4' : ''}`}>
@@ -238,7 +238,7 @@ export default function SeniorMentorServicesPage({ seniorData }: { seniorData: S
     <div className="max-w-[1400px] mx-auto w-full font-sans bg-[#fbf7f3] min-h-screen">
       
       {/* 1. HEADER SECTION */}
-      <div className="relative px-8 md:px-10 py-5 md:py-6 flex flex-col md:flex-row justify-between items-center bg-[#fbf7f3] rounded-b-[24px] shadow-sm mb-10 overflow-hidden border-b border-[#e0d8cf]/60">
+      <div className="relative px-4 sm:px-6 md:px-10 py-5 md:py-6 flex flex-col md:flex-row justify-between items-center bg-[#fbf7f3] rounded-b-[24px] shadow-sm mb-6 sm:mb-10 overflow-hidden border-b border-[#e0d8cf]/60">
         
         {/* Subtle Decorative Shapes */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
@@ -246,22 +246,22 @@ export default function SeniorMentorServicesPage({ seniorData }: { seniorData: S
           <div className="absolute top-[20%] right-[10%] w-[250px] h-[250px] bg-[#EFE3D8] rounded-full blur-[40px] opacity-60"></div>
         </div>
 
-        <div className="relative z-10 flex-1 flex flex-col justify-center">
-          <h1 className="text-[28px] md:text-[34px] font-[800] text-[#4a3728] leading-tight mb-1 tracking-tight">Senior Mentor Sessions</h1>
-          <p className="text-[14px] md:text-[15px] font-medium text-[#7a5c3e] leading-snug">Share your expertise and help students grow.</p>
+        <div className="relative z-10 flex-1 flex flex-col justify-center text-center md:text-left">
+          <h1 className="text-2xl sm:text-[28px] md:text-[34px] font-[800] text-[#4a3728] leading-tight mb-1 tracking-tight">Senior Mentor Sessions</h1>
+          <p className="text-xs sm:text-[14px] md:text-[15px] font-medium text-[#7a5c3e] leading-snug">Share your expertise and help students grow.</p>
         </div>
 
-        <div className="relative z-10 w-full md:w-[45%] flex items-center justify-end shrink-0 md:-mr-6 mt-4 md:mt-0">
+        <div className="relative z-10 w-full md:w-[45%] flex items-center justify-center md:justify-end shrink-0 md:-mr-6 mt-4 md:mt-0">
           <img 
             src={(emptyIllustration as any).src || emptyIllustration} 
             alt="Mentor Illustration" 
-            className="w-full max-w-[320px] h-auto object-contain mix-blend-multiply opacity-95" 
+            className="w-full max-w-[240px] sm:max-w-[320px] h-auto object-contain mix-blend-multiply opacity-95"
             style={{ maxHeight: '130px' }} 
           />
         </div>
       </div>
 
-      <div className="max-w-[1200px] mx-auto px-8 flex flex-col gap-10 pb-24">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 md:px-8 flex flex-col gap-6 sm:gap-10 pb-24">
         
 
 
@@ -444,7 +444,7 @@ export default function SeniorMentorServicesPage({ seniorData }: { seniorData: S
 
             // After creating a new service, always guide the mentor to set availability
             showToast("Service created! Now set your availability so mentees can book.", "success");
-            setTimeout(() => router.replace(availabilityUrl), 1200);
+            setTimeout(() => router.push(availabilityUrl), 1200);
           }}
         />
       )}

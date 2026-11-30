@@ -181,7 +181,7 @@ export default function Navigation({
           <div className="flex h-16 w-full items-center justify-between gap-2">
             {/* Left: Throne8 Wordmark */}
             <div className="flex min-w-0 flex-shrink-0 items-center gap-2">
-              <BrandWordmark href={HOME_PATH} />
+              <BrandWordmark href="/mentorship" />
             </div>
 
             {/* Middle: Navigation Items (desktop) */}

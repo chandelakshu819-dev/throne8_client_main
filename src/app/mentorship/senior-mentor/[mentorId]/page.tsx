@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Calendar, Clock, GraduationCap, Landmark } from "lucide-react";
+import { ArrowLeft, Calendar, Clock } from "lucide-react";
 import MentorService, { PublicSeniorMentor } from "@/lib/api/mentorship.service";
 import SeniorSessionService, { SeniorDiscoverySession } from "@/lib/api/seniorSession.service";
 import AuthService from "@/lib/api/auth.service";
@@ -11,6 +11,12 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import ServiceThumbnail from "@/features/mentorship/components/shared/ServiceThumbnail";
 import { useMyCollegeMentorIds } from "@/features/mentorship/hooks/useMyCollegeMentorIds";
 import { buildLoginRedirectUrl } from "@/shared/utils/safeRedirect";
+import {
+    MentorIdentity,
+    MentoringStats,
+    MentoringExperienceCard,
+    EarnedBadgesPreview,
+} from "@/features/mentorship/components/senior-mentor/sidebar";
 
 type LoadStatus = "loading" | "success" | "error";
 
@@ -18,35 +24,6 @@ function displayLabel(value: string): string {
     return value
         .replace(/[_-]+/g, " ")
         .replace(/\b\w/g, (character) => character.toUpperCase());
-}
-
-function ProfileAvatar({ profile }: { profile: PublicSeniorMentor }) {
-    const [imageFailed, setImageFailed] = useState(false);
-    const initials = profile.displayName
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0])
-        .join("")
-        .toUpperCase() || "M";
-
-    return (
-        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-4 border-white bg-[#f4ece1] shadow-md sm:h-24 sm:w-24">
-            {profile.profilePic && !imageFailed ? (
-                <img
-                    src={profile.profilePic}
-                    alt={profile.displayName}
-                    onError={() => setImageFailed(true)}
-                    className="h-full w-full object-cover"
-                />
-            ) : (
-                <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-[#4a3728]">
-                    {initials}
-                </div>
-            )}
-        </div>
-    );
 }
 
 export default function SeniorMentorPublicProfilePage() {
@@ -168,12 +145,15 @@ export default function SeniorMentorPublicProfilePage() {
                     Back to mentorship
                 </button>
 
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-8">
-                    <aside className="min-w-0 lg:sticky lg:top-24">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-8">
+                    <aside className="min-w-0 space-y-5 lg:sticky lg:top-24">
                         {profileStatus === "loading" && (
-                            <div className="animate-pulse rounded-3xl border border-[#ece7e2] bg-white p-6 sm:p-8">
-                                <div className="mx-auto h-24 w-24 rounded-full bg-[#eee5dc]" />
-                                <div className="mx-auto mt-5 h-5 w-40 rounded bg-[#eee5dc]" />
+                            <div className="space-y-4 animate-pulse">
+                                <div className="rounded-3xl border border-[#ece7e2] bg-white p-6 sm:p-8">
+                                    <div className="mx-auto h-24 w-24 rounded-full bg-[#eee5dc]" />
+                                    <div className="mx-auto mt-5 h-5 w-40 rounded bg-[#eee5dc]" />
+                                </div>
+                                <div className="h-44 rounded-3xl border border-[#ece7e2] bg-white p-6" />
                             </div>
                         )}
                         {profileStatus === "error" && (
@@ -189,60 +169,26 @@ export default function SeniorMentorPublicProfilePage() {
                             </div>
                         )}
                         {profileStatus === "success" && profile && (
-                            <section className="rounded-3xl border border-[#ece7e2] bg-white p-5 shadow-sm sm:p-6">
-                                <div className="flex flex-row items-center gap-4 text-left sm:flex-col sm:text-center">
-                                    <ProfileAvatar profile={profile} />
-                                    <h1 className="min-w-0 break-words text-lg font-bold text-[#2d2015] sm:mt-4 sm:text-xl">
-                                        {profile.displayName}
-                                    </h1>
-                                </div>
-                                <div className="mt-5 space-y-4 border-t border-[#eee5dc] pt-5 sm:mt-6">
-                                    {profile.college && (
-                                        <div className="flex items-start gap-3">
-                                            <Landmark className="mt-0.5 h-5 w-5 shrink-0 text-[#8b7355]" />
-                                            <div className="min-w-0">
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-[#9b8876]">College</p>
-                                                <p className="mt-1 break-words text-sm font-medium text-[#4a3728]">{profile.college}</p>
-                                            </div>
-                                        </div>
-                                    )}
-                                    {profile.degree && (
-                                        <div className="flex items-start gap-3">
-                                            <GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-[#8b7355]" />
-                                            <div className="min-w-0">
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-[#9b8876]">Degree</p>
-                                                <p className="mt-1 break-words text-sm font-medium text-[#4a3728]">{profile.degree}</p>
-                                            </div>
-                                        </div>
-                                    )}
-                                    {profile.fieldOfStudy && (
-                                        <div className="min-w-0">
-                                            <p className="text-xs font-semibold uppercase tracking-wide text-[#9b8876]">Field of study</p>
-                                            <p className="mt-1 break-words text-sm font-medium text-[#4a3728]">{profile.fieldOfStudy}</p>
-                                        </div>
-                                    )}
-                                    {profile.skills.length > 0 && (
-                                        <div className="min-w-0">
-                                            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#9b8876]">Skills</p>
-                                            <div className="flex flex-wrap gap-2">
-                                                {profile.skills.map((skill) => (
-                                                    <span
-                                                        key={skill}
-                                                        className="max-w-full break-words rounded-2xl border border-[#ebdcd0] bg-[#f6efe8] px-3 py-1.5 text-xs font-medium leading-snug text-[#6b5643]"
-                                                    >
-                                                        {displayLabel(skill)}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                    {profile.sessionsCount > 0 && (
-                                        <p className="text-sm font-semibold text-[#6b5643]">
-                                            {profile.sessionsCount} completed sessions
-                                        </p>
-                                    )}
-                                </div>
-                            </section>
+                            <>
+                                {/* 1. Mentor Identity */}
+                                <MentorIdentity profile={profile} />
+
+                                {/* 2. Credibility & Metrics */}
+                                <MentoringStats
+                                    stats={profile.stats}
+                                    sessionsCount={profile.sessionsCount}
+                                />
+
+                                {/* 3. Current Rank & XP Preview */}
+                                <MentoringExperienceCard
+                                    mentorId={mentorId}
+                                    initialRank={profile.rank}
+                                    initialXP={profile.stats?.xp}
+                                />
+
+                                {/* 4. Earned Badges Preview */}
+                                <EarnedBadgesPreview mentorId={mentorId} />
+                            </>
                         )}
                     </aside>
 

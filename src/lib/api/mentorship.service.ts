@@ -33,6 +33,18 @@ export interface PublicSeniorMentor {
   skills: string[];
   sessionsCount: number;
   sessionId: string | null;
+  rank?: string;
+  visibility?: string;
+  currentRole?: string;
+  company?: string;
+  experienceYears?: number;
+  stats?: {
+    averageRating: number;
+    totalReviews: number;
+    completedSessions: number;
+    juniorsHelped: number;
+    xp: number;
+  };
 }
 
 export interface PublicSeniorMentorsResponse {

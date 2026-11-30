@@ -3,7 +3,6 @@ import React, { useEffect, useState, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { AlertCircle, Loader2 } from "lucide-react";
 import SeniorMentorApplicationService, { SeniorMentorApplication } from "@/lib/api/seniorMentorApplication.service";
-import MentorService from "@/lib/api/mentorship.service";
 import NotificationService from "@/lib/api/notification.service";
 import { isNotificationForRole } from "@/features/mentorship/utils/notificationRouting";
 import { useSocket } from "@/core/realtime/useSocket";
@@ -27,6 +26,9 @@ const SeniorMentorServicesPage = lazyPage(() => import("./SeniorMentorServicesPa
 const SeniorBookingsPage = lazyPage(() => import("./SeniorBookingsPage"));
 const SeniorAnalyticsPage = lazyPage(() => import("./SeniorAnalyticsPage"));
 const SeniorMentorAvailabilityPage = lazyPage(() => import("./SeniorMentorAvailabilityPage"));
+const SeniorReviewsPage = lazyPage(() => import("./SeniorReviewsPage"));
+const SeniorRankPage = lazyPage(() => import("./SeniorRankPage"));
+const SeniorBadgesPage = lazyPage(() => import("./SeniorBadgesPage"));
 const NotificationPage = lazyPage(() => import("../dashboard/NotificationPage"));
 
 function normalizeNotifications(res: any): any[] {
@@ -44,6 +46,9 @@ const SENIOR_TAB_TITLES: Record<string, string> = {
   bookings: "Bookings",
   analytics: "Analytics",
   notifications: "Notifications",
+  reviews: "Reviews",
+  rank: "Rank & XP",
+  badges: "Badges",
 };
 
 export default function SeniorMentorLayout({
@@ -51,15 +56,24 @@ export default function SeniorMentorLayout({
   activeTab = 'profile',
 }: {
   userId: string;
-  activeTab?: 'profile' | 'services' | 'availability' | 'bookings' | 'analytics' | 'notifications';
+  activeTab?: 'profile' | 'services' | 'availability' | 'bookings' | 'analytics' | 'notifications' | 'reviews' | 'rank' | 'badges';
 }) {
   const router = useRouter();
   const [application, setApplication] = useState<SeniorMentorApplication | null>(null);
-  const [mentorProfile, setMentorProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
-  // Mobile par sidebar drawer ki tarah khulti hai
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isProfileEditMode, setIsProfileEditMode] = useState<boolean>(false);
+
+  // Drawer khula ho to body scroll lock (mobile)
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const prev = document.body.style.overflow;
+    if (isMobileMenuOpen) document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isMobileMenuOpen]);
 
   // ── Notification states (mentorship-scoped) ─────────────────
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -166,19 +180,12 @@ export default function SeniorMentorLayout({
   useEffect(() => {
     if (!userId) return;
 
-    Promise.all([
-      SeniorMentorApplicationService.getMyApplication(),
-      MentorService.getMentorByUserId(userId).catch(() => null),
-    ])
-      .then(([appRes, mentorRes]) => {
+    SeniorMentorApplicationService.getMyApplication()
+      .then((appRes) => {
         if (appRes) {
           setApplication(appRes);
         } else {
           setErrorMsg("Profile not found or access denied.");
-        }
-
-        if (mentorRes && mentorRes.data) {
-          setMentorProfile(mentorRes.data);
         }
       })
       .catch((err) => {
@@ -223,13 +230,13 @@ export default function SeniorMentorLayout({
       <div className="flex flex-1 min-h-0 relative">
         {isMobileMenuOpen && (
           <div
-            className="fixed inset-0 bg-black/50 z-[105] md:hidden"
+            className="fixed inset-0 bg-black/50 z-[105] md:hidden transition-opacity"
             onClick={() => setIsMobileMenuOpen(false)}
             aria-hidden="true"
           />
         )}
         <div
-          className={`fixed md:relative inset-y-0 left-0 z-[110] md:z-auto h-[100dvh] md:h-full max-w-[85vw] transform transition-transform duration-300 ease-in-out ${
+          className={`fixed md:relative inset-y-0 left-0 z-[110] md:z-auto h-[100dvh] md:h-full max-w-[85vw] shrink-0 transform transition-transform duration-300 ease-in-out ${
             isMobileMenuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
           } md:transform-none`}
         >
@@ -237,6 +244,9 @@ export default function SeniorMentorLayout({
             application={application}
             activeTab={activeTab}
             unreadNotificationCount={unreadNotificationCount}
+            isEditMode={isProfileEditMode}
+            onToggleEditMode={() => setIsProfileEditMode((prev) => !prev)}
+            onCloseMobileDrawer={() => setIsMobileMenuOpen(false)}
           />
           <MobileMenuArrow
             isOpen={isMobileMenuOpen}
@@ -244,17 +254,23 @@ export default function SeniorMentorLayout({
           />
         </div>
 
-        <main className="flex-1 overflow-y-auto">
-          <div className="px-4 md:px-6 py-8 max-w-[1600px] mx-auto">
+        {/* Scrollable Main Content */}
+        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden w-full pb-24 md:pb-0">
+          <div className="px-3 sm:px-5 md:px-8 py-4 sm:py-6 md:py-8 max-w-[1600px] mx-auto">
             {activeTab === 'profile' && (
               <SeniorProfilePage
                 seniorData={application}
                 onUpdateApplication={(updated: SeniorMentorApplication) => setApplication(updated)}
+                isEditMode={isProfileEditMode}
+                onEditModeChange={setIsProfileEditMode}
               />
             )}
             {activeTab === 'services' && <SeniorMentorServicesPage seniorData={application} />}
             {activeTab === 'bookings' && <SeniorBookingsPage seniorData={application} />}
             {activeTab === 'analytics' && <SeniorAnalyticsPage seniorData={application} />}
+            {activeTab === 'reviews' && <SeniorReviewsPage seniorData={application} />}
+            {activeTab === 'rank' && <SeniorRankPage seniorData={application} />}
+            {activeTab === 'badges' && <SeniorBadgesPage seniorData={application} />}
             {activeTab === 'notifications' && (
               <NotificationPage
                 notifications={notifications.filter((n) => isNotificationForRole(n, "senior-mentor"))}

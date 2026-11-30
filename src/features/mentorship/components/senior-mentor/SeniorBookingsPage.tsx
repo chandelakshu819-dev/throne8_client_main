@@ -566,167 +566,320 @@ export default function SeniorBookingsPage({ seniorData }: BookingProps) {
                 <p className="text-xs mt-1">{searchQuery ? "Try a different search" : "Bookings will appear here when available"}</p>
              </div>
           ) : (
-            <table className="w-full">
-              <thead style={{ backgroundColor: "#fbf7f3" }}>
-                <tr>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Student</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Service</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Date</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Time</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Status</th>
-                  {bookingTab !== "all" && (
-                    <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Actions</th>
-                  )}
-                </tr>
-              </thead>
+            <>
+              {/* Desktop Table View (>= md) */}
+              <table className="w-full hidden md:table">
+                <thead style={{ backgroundColor: "#fbf7f3" }}>
+                  <tr>
+                    <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Student</th>
+                    <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Service</th>
+                    <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Date</th>
+                    <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Time</th>
+                    <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Status</th>
+                    {bookingTab !== "all" && (
+                      <th className="px-5 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: "#8a7a6a" }}>Actions</th>
+                    )}
+                  </tr>
+                </thead>
 
-              <tbody className="divide-y" style={{ borderColor: "#f0ebe4" }}>
+                <tbody className="divide-y" style={{ borderColor: "#f0ebe4" }}>
+                  {currentBookings.map((booking, idx) => {
+                    const sb = statusBadge[booking.status] || ((booking.status as string) === "upcoming" ? statusBadge.pending : { bg: "#f3ece4", fg: "#7a5c3e", label: booking.status });
+                    const isActionLoading = actionLoading === booking.bookingId;
+
+                    return (
+                      <tr key={`${booking.sessionId}-${booking.bookingId}-${idx}`} className="transition-colors hover:bg-[#fbf7f3]">
+                        <td className="px-5 py-3.5">
+                          <MenteeLink
+                            menteeId={booking.menteeId}
+                            name={booking.menteeName}
+                            avatar={booking.menteeProfilePhoto}
+                            avatarSize="w-9 h-9"
+                          />
+                        </td>
+                        <td className="px-5 py-3.5 text-sm" style={{ color: "#8a7a6a" }}>{booking.serviceName}</td>
+                        <td className="px-5 py-3.5">
+                            <span className="text-sm font-semibold" style={{ color: "#4a3728" }}>{formatDate(booking.scheduledAt)}</span>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          {booking.slotTime && (
+                             <div className="inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold" style={{ backgroundColor: "#f3ece4", color: "#7a5c3e" }}>
+                               {formatSlotRange(booking.slotTime)}
+                             </div>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5">
+                           <span
+                             className="px-2.5 py-1 text-xs font-bold rounded-full inline-flex items-center"
+                             style={{ backgroundColor: sb.bg, color: sb.fg }}
+                           >
+                             {sb.label}
+                           </span>
+                        </td>
+                        {bookingTab !== "all" && (
+                          <td className="px-5 py-3.5">
+                           <div className="flex items-center gap-2">
+                             {(booking.status === "pending" || (booking.status as string) === "upcoming") && (
+                                <>
+                                  <button
+                                    onClick={() => handleConfirm(booking.sessionId, booking.bookingId)}
+                                    disabled={isActionLoading}
+                                    className="px-3 py-1.5 text-xs font-bold rounded-lg transition-colors hover:bg-green-600 hover:text-white disabled:opacity-50"
+                                    style={{ backgroundColor: "#dcfce7", color: "#15803d" }}
+                                  >
+                                    {isActionLoading ? "..." : "Accept"}
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setCancelSessionId(booking.sessionId);
+                                      setCancelBookingId(booking.bookingId);
+                                      setShowCancelModal(true);
+                                    }}
+                                    disabled={isActionLoading}
+                                    className="px-3 py-1.5 text-xs font-bold rounded-lg transition-colors hover:bg-red-600 hover:text-white disabled:opacity-50"
+                                    style={{ backgroundColor: "#fee2e2", color: "#dc2626" }}
+                                  >
+                                    Decline
+                                  </button>
+                                </>
+                             )}
+                             {(booking.status === "confirmed") && (
+                                <>
+                                  <button
+                                    onClick={() => handleStart(booking.sessionId, booking.bookingId)}
+                                    disabled={isActionLoading}
+                                    className="px-3 py-1.5 text-xs font-bold rounded-lg transition-colors hover:opacity-90 disabled:opacity-50 text-white"
+                                    style={{ backgroundColor: "#7c3aed" }}
+                                  >
+                                    {isActionLoading ? "Starting..." : "Start"}
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setRescheduleSessionId(booking.sessionId);
+                                      setRescheduleBookingId(booking.bookingId);
+                                      setShowRescheduleModal(true);
+                                    }}
+                                    disabled={isActionLoading}
+                                    className="px-3 py-1.5 text-xs font-bold rounded-lg transition-colors hover:opacity-90 disabled:opacity-50 text-white"
+                                    style={{ backgroundColor: "#1d4ed8" }}
+                                  >
+                                    Reschedule
+                                  </button>
+                                  <button
+                                    onClick={() => handleCancelClick(booking.sessionId, booking.bookingId)}
+                                    disabled={isActionLoading}
+                                    className="px-3 py-1.5 text-xs font-bold rounded-lg transition-colors hover:bg-red-600 hover:text-white disabled:opacity-50"
+                                    style={{ backgroundColor: "#fee2e2", color: "#dc2626" }}
+                                  >
+                                    Cancel
+                                  </button>
+                                </>
+                             )}
+                             {booking.status === "in_progress" && (
+                                <>
+                                  <button
+                                    onClick={() =>
+                                      router.push(
+                                        `/mentorship/session-room/${encodeURIComponent(booking.sessionId)}?bookingId=${encodeURIComponent(booking.bookingId)}`
+                                      )
+                                    }
+                                    className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-opacity hover:opacity-80 text-white"
+                                    style={{ backgroundColor: "#7c3aed" }}
+                                  >
+                                    <Play className="w-3.5 h-3.5" />
+                                    Enter Call
+                                  </button>
+                                  <button
+                                    onClick={() => handleComplete(booking.sessionId, booking.bookingId)}
+                                    disabled={isActionLoading}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-opacity hover:opacity-80 disabled:opacity-50"
+                                    style={{ backgroundColor: "#f3e8ff", color: "#7c3aed" }}
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    {isActionLoading ? "..." : "End Session"}
+                                  </button>
+                                </>
+                             )}
+                             {booking.status === "completed" && (
+                                <>
+                                  <button
+                                    onClick={() => openDetailsModal(booking)}
+                                    className="p-1.5 rounded-lg transition-colors hover:bg-[#f3ece4]"
+                                    style={{ border: "1px solid #e0d8cf" }}
+                                    title="View Details"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" style={{ color: "#7a5c3e" }} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDownloadReceipt(booking)}
+                                    disabled={downloadingId === booking.bookingId}
+                                    className="p-1.5 rounded-lg transition-colors hover:bg-[#f3ece4] disabled:opacity-50"
+                                    style={{ border: "1px solid #e0d8cf" }}
+                                    title="Download"
+                                  >
+                                    <Download className="w-3.5 h-3.5" style={{ color: "#7a5c3e" }} />
+                                  </button>
+                                </>
+                             )}
+                           </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              {/* Mobile Card View (< md) */}
+              <div className="md:hidden divide-y divide-[#f0ebe4]">
                 {currentBookings.map((booking, idx) => {
                   const sb = statusBadge[booking.status] || ((booking.status as string) === "upcoming" ? statusBadge.pending : { bg: "#f3ece4", fg: "#7a5c3e", label: booking.status });
                   const isActionLoading = actionLoading === booking.bookingId;
 
                   return (
-                    <tr key={`${booking.sessionId}-${booking.bookingId}-${idx}`} className="transition-colors hover:bg-[#fbf7f3]">
-                      <td className="px-5 py-3.5">
+                    <div
+                      key={`mob-${booking.sessionId}-${booking.bookingId}-${idx}`}
+                      className="p-4 space-y-3 bg-white"
+                    >
+                      <div className="flex items-center justify-between gap-2">
                         <MenteeLink
                           menteeId={booking.menteeId}
                           name={booking.menteeName}
                           avatar={booking.menteeProfilePhoto}
                           avatarSize="w-9 h-9"
                         />
-                      </td>
-                      <td className="px-5 py-3.5 text-sm" style={{ color: "#8a7a6a" }}>{booking.serviceName}</td>
-                      <td className="px-5 py-3.5">
-                          <span className="text-sm font-semibold" style={{ color: "#4a3728" }}>{formatDate(booking.scheduledAt)}</span>
-                      </td>
-                      <td className="px-5 py-3.5">
+                        <span
+                          className="px-2.5 py-0.5 text-xs font-bold rounded-full inline-flex items-center"
+                          style={{ backgroundColor: sb.bg, color: sb.fg }}
+                        >
+                          {sb.label}
+                        </span>
+                      </div>
+
+                      <div className="text-xs font-bold text-[#4a3728]">
+                        {booking.serviceName}
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs text-[#8a7a6a] pt-1">
+                        <span className="font-semibold text-[#4a3728]">{formatDate(booking.scheduledAt)}</span>
                         {booking.slotTime && (
-                           <div className="inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold" style={{ backgroundColor: "#f3ece4", color: "#7a5c3e" }}>
-                             {formatSlotRange(booking.slotTime)}
-                           </div>
+                          <span className="px-2 py-0.5 rounded-md font-semibold bg-[#f3ece4] text-[#7a5c3e]">
+                            {formatSlotRange(booking.slotTime)}
+                          </span>
                         )}
-                      </td>
-                      <td className="px-5 py-3.5">
-                         <span
-                           className="px-2.5 py-1 text-xs font-bold rounded-full inline-flex items-center"
-                           style={{ backgroundColor: sb.bg, color: sb.fg }}
-                         >
-                           {sb.label}
-                         </span>
-                      </td>
+                      </div>
+
                       {bookingTab !== "all" && (
-                        <td className="px-5 py-3.5">
-                         <div className="flex items-center gap-2">
-                           {(booking.status === "pending" || (booking.status as string) === "upcoming") && (
-                              <>
-                                <button
-                                  onClick={() => handleConfirm(booking.sessionId, booking.bookingId)}
-                                  disabled={isActionLoading}
-                                  className="px-3 py-1.5 text-xs font-bold rounded-lg transition-colors hover:bg-green-600 hover:text-white disabled:opacity-50"
-                                  style={{ backgroundColor: "#dcfce7", color: "#15803d" }}
-                                >
-                                  {isActionLoading ? "..." : "Accept"}
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setCancelSessionId(booking.sessionId);
-                                    setCancelBookingId(booking.bookingId);
-                                    setShowCancelModal(true);
-                                  }}
-                                  disabled={isActionLoading}
-                                  className="px-3 py-1.5 text-xs font-bold rounded-lg transition-colors hover:bg-red-600 hover:text-white disabled:opacity-50"
-                                  style={{ backgroundColor: "#fee2e2", color: "#dc2626" }}
-                                >
-                                  Decline
-                                </button>
-                              </>
-                           )}
-                           {(booking.status === "confirmed") && (
-                              <>
-                                <button
-                                  onClick={() => handleStart(booking.sessionId, booking.bookingId)}
-                                  disabled={isActionLoading}
-                                  className="px-3 py-1.5 text-xs font-bold rounded-lg transition-colors hover:opacity-90 disabled:opacity-50 text-white"
-                                  style={{ backgroundColor: "#7c3aed" }}
-                                >
-                                  {isActionLoading ? "Starting..." : "Start"}
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setRescheduleSessionId(booking.sessionId);
-                                    setRescheduleBookingId(booking.bookingId);
-                                    setShowRescheduleModal(true);
-                                  }}
-                                  disabled={isActionLoading}
-                                  className="px-3 py-1.5 text-xs font-bold rounded-lg transition-colors hover:opacity-90 disabled:opacity-50 text-white"
-                                  style={{ backgroundColor: "#1d4ed8" }}
-                                >
-                                  Reschedule
-                                </button>
-                                <button
-                                  onClick={() => handleCancelClick(booking.sessionId, booking.bookingId)}
-                                  disabled={isActionLoading}
-                                  className="px-3 py-1.5 text-xs font-bold rounded-lg transition-colors hover:bg-red-600 hover:text-white disabled:opacity-50"
-                                  style={{ backgroundColor: "#fee2e2", color: "#dc2626" }}
-                                >
-                                  Cancel
-                                </button>
-                              </>
-                           )}
-                           {booking.status === "in_progress" && (
-                              <>
-                                <button
-                                  onClick={() =>
-                                    router.push(
-                                      `/mentorship/session-room/${encodeURIComponent(booking.sessionId)}?bookingId=${encodeURIComponent(booking.bookingId)}`
-                                    )
-                                  }
-                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-opacity hover:opacity-80 text-white"
-                                  style={{ backgroundColor: "#7c3aed" }}
-                                >
-                                  <Play className="w-3.5 h-3.5" />
-                                  Enter Call
-                                </button>
-                                <button
-                                  onClick={() => handleComplete(booking.sessionId, booking.bookingId)}
-                                  disabled={isActionLoading}
-                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-opacity hover:opacity-80 disabled:opacity-50"
-                                  style={{ backgroundColor: "#f3e8ff", color: "#7c3aed" }}
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                  {isActionLoading ? "..." : "End Session"}
-                                </button>
-                              </>
-                           )}
-                           {booking.status === "completed" && (
-                              <>
-                                <button
-                                  onClick={() => openDetailsModal(booking)}
-                                  className="p-1.5 rounded-lg transition-colors hover:bg-[#f3ece4]"
-                                  style={{ border: "1px solid #e0d8cf" }}
-                                  title="View Details"
-                                >
-                                  <Eye className="w-3.5 h-3.5" style={{ color: "#7a5c3e" }} />
-                                </button>
-                                <button
-                                  onClick={() => handleDownloadReceipt(booking)}
-                                  disabled={downloadingId === booking.bookingId}
-                                  className="p-1.5 rounded-lg transition-colors hover:bg-[#f3ece4] disabled:opacity-50"
-                                  style={{ border: "1px solid #e0d8cf" }}
-                                  title="Download"
-                                >
-                                  <Download className="w-3.5 h-3.5" style={{ color: "#7a5c3e" }} />
-                                </button>
-                              </>
-                           )}
-                         </div>
-                        </td>
+                        <div className="pt-2 border-t border-[#f0ebe4] flex flex-wrap items-center gap-2">
+                          {(booking.status === "pending" || (booking.status as string) === "upcoming") && (
+                            <>
+                              <button
+                                onClick={() => handleConfirm(booking.sessionId, booking.bookingId)}
+                                disabled={isActionLoading}
+                                className="flex-1 py-2 text-xs font-bold rounded-lg transition-colors hover:bg-green-600 hover:text-white disabled:opacity-50"
+                                style={{ backgroundColor: "#dcfce7", color: "#15803d" }}
+                              >
+                                {isActionLoading ? "..." : "Accept"}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setCancelSessionId(booking.sessionId);
+                                  setCancelBookingId(booking.bookingId);
+                                  setShowCancelModal(true);
+                                }}
+                                disabled={isActionLoading}
+                                className="flex-1 py-2 text-xs font-bold rounded-lg transition-colors hover:bg-red-600 hover:text-white disabled:opacity-50"
+                                style={{ backgroundColor: "#fee2e2", color: "#dc2626" }}
+                              >
+                                Decline
+                              </button>
+                            </>
+                          )}
+                          {(booking.status === "confirmed") && (
+                            <>
+                              <button
+                                onClick={() => handleStart(booking.sessionId, booking.bookingId)}
+                                disabled={isActionLoading}
+                                className="flex-1 py-2 text-xs font-bold rounded-lg transition-colors hover:opacity-90 disabled:opacity-50 text-white"
+                                style={{ backgroundColor: "#7c3aed" }}
+                              >
+                                {isActionLoading ? "Starting..." : "Start"}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setRescheduleSessionId(booking.sessionId);
+                                  setRescheduleBookingId(booking.bookingId);
+                                  setShowRescheduleModal(true);
+                                }}
+                                disabled={isActionLoading}
+                                className="flex-1 py-2 text-xs font-bold rounded-lg transition-colors hover:opacity-90 disabled:opacity-50 text-white"
+                                style={{ backgroundColor: "#1d4ed8" }}
+                              >
+                                Reschedule
+                              </button>
+                              <button
+                                onClick={() => handleCancelClick(booking.sessionId, booking.bookingId)}
+                                disabled={isActionLoading}
+                                className="py-2 px-3 text-xs font-bold rounded-lg transition-colors hover:bg-red-600 hover:text-white disabled:opacity-50"
+                                style={{ backgroundColor: "#fee2e2", color: "#dc2626" }}
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          )}
+                          {booking.status === "in_progress" && (
+                            <>
+                              <button
+                                onClick={() =>
+                                  router.push(
+                                    `/mentorship/session-room/${encodeURIComponent(booking.sessionId)}?bookingId=${encodeURIComponent(booking.bookingId)}`
+                                  )
+                                }
+                                className="flex-1 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-opacity hover:opacity-80 text-white"
+                                style={{ backgroundColor: "#7c3aed" }}
+                              >
+                                <Play className="w-3.5 h-3.5" />
+                                Enter Call
+                              </button>
+                              <button
+                                onClick={() => handleComplete(booking.sessionId, booking.bookingId)}
+                                disabled={isActionLoading}
+                                className="flex-1 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-opacity hover:opacity-80 disabled:opacity-50"
+                                style={{ backgroundColor: "#f3e8ff", color: "#7c3aed" }}
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                {isActionLoading ? "..." : "End Session"}
+                              </button>
+                            </>
+                          )}
+                          {booking.status === "completed" && (
+                            <div className="flex items-center gap-2 w-full justify-end">
+                              <button
+                                onClick={() => openDetailsModal(booking)}
+                                className="p-2 rounded-lg transition-colors hover:bg-[#f3ece4]"
+                                style={{ border: "1px solid #e0d8cf" }}
+                                title="View Details"
+                              >
+                                <Eye className="w-4 h-4" style={{ color: "#7a5c3e" }} />
+                              </button>
+                              <button
+                                onClick={() => handleDownloadReceipt(booking)}
+                                disabled={downloadingId === booking.bookingId}
+                                className="p-2 rounded-lg transition-colors hover:bg-[#f3ece4] disabled:opacity-50"
+                                style={{ border: "1px solid #e0d8cf" }}
+                                title="Download"
+                              >
+                                <Download className="w-4 h-4" style={{ color: "#7a5c3e" }} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       )}
-                    </tr>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
+              </div>
+            </>
           )}
         </div>
       </div>

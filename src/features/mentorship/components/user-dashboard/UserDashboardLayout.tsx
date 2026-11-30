@@ -355,7 +355,7 @@ export default function UserDashboardLayout({
         >
           <span className="flex items-center gap-2 text-sm font-semibold text-white min-w-0">
             <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
-            <span className="truncate">Your mentor started "{liveSession.title}"</span>
+            <span className="truncate">Your mentor started &quot;{liveSession.title}&quot;</span>
           </span>
           <button
             onClick={handleJoinLiveSession}
