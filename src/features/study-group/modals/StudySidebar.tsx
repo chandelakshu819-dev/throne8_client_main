@@ -9,17 +9,27 @@ const FilterModal = dynamic(() => import("./FilterModal"), { ssr: false });
 const CreateGroupModal = dynamic(() => import("./CreateGroupModal"), { ssr: false });
 
 import {
-  GraduationCap, Search, Star, Users, UserPlus, User, Menu, X, Bell, PanelLeft,
-  Timer as TimerIcon, Target, ListChecks,
+  GraduationCap,
+  Search,
+  Users,
+  UserPlus,
+  Menu,
+  X,
+  Bell,
+  Timer as TimerIcon,
+  Target,
+  ListChecks,
 } from "lucide-react";
 
 import StudyGroupNotificationService from "@/lib/api/studyGroupNotification.service";
 import { getSocket } from "@/core/realtime/socket.client";
 
+type SidebarAction = "filter" | "create";
+
 type SidebarItem = {
   name: string;
   path?: string;
-  action?: "filter" | "create";
+  action?: SidebarAction;
   icon: React.ReactNode;
   badge?: number;
 };
@@ -28,49 +38,25 @@ const SIDEBAR_SECTIONS: { title: string; items: SidebarItem[] }[] = [
   {
     title: "Community",
     items: [
-      {
-        name: "Groups",
-        path: "/study/groups",
-        icon: <GraduationCap size={18} />,
-      },
-      {
-        name: "My Groups",
-        path: "/study/my-groups",
-        icon: <GraduationCap size={18} />,
-      },
-      {
-        name: "Filter Groups",
-        action: "filter",
-        icon: <Search size={18} />,
-      },
-      {
-        name: "Create Group",
-        action: "create",
-        icon: <UserPlus size={18} />,
-      },
-      {
-        name: "Notifications",
-        path: "/study/notifications",
-        icon: <Bell size={18} />,
-      },
+      { name: "Groups", path: "/study/groups", icon: <GraduationCap size={18} /> },
+      { name: "My Groups", path: "/study/my-groups", icon: <GraduationCap size={18} /> },
+      { name: "Filter Groups", action: "filter", icon: <Search size={18} /> },
+      { name: "Create Group", action: "create", icon: <UserPlus size={18} /> },
+      { name: "Notifications", path: "/study/notifications", icon: <Bell size={18} /> },
     ],
   },
   {
     title: "Planning",
     items: [
       { name: "Timer", path: "/study/timer", icon: <TimerIcon size={18} /> },
-{ name: "Goals", path: "/study/goals", icon: <Target size={18} /> },
-{ name: "Todo",  path: "/study/todo",  icon: <ListChecks size={18} /> },
+      { name: "Goals", path: "/study/goals", icon: <Target size={18} /> },
+      { name: "Todo", path: "/study/todo", icon: <ListChecks size={18} /> },
     ],
   },
   {
     title: "Profile",
     items: [
-      {
-        name: "Dashboard",
-        path: "/student-dashboard",
-        icon: <Users size={18} />,
-      },
+      { name: "Dashboard", path: "/student-dashboard", icon: <Users size={18} /> },
     ],
   },
 ];
@@ -78,14 +64,18 @@ const SIDEBAR_SECTIONS: { title: string; items: SidebarItem[] }[] = [
 interface SidebarContentProps {
   pathname: string | null;
   unreadCount: number;
+  activeAction: SidebarAction | null;
   onCloseMobile: () => void;
-  onAction: (action: "filter" | "create") => void;
+  onNavigate: () => void;
+  onAction: (action: SidebarAction) => void;
 }
 
 const SidebarContent = memo(function SidebarContent({
   pathname,
   unreadCount,
+  activeAction,
   onCloseMobile,
+  onNavigate,
   onAction,
 }: SidebarContentProps) {
   return (
@@ -116,7 +106,13 @@ const SidebarContent = memo(function SidebarContent({
             <ul className="space-y-1.5 lg:space-y-2.5">
               {section.items.map((item) => {
                 const badge = item.path === "/study/notifications" ? unreadCount : undefined;
-                const isActive = item.path ? pathname === item.path : false;
+
+                // Page items lose the highlight while a modal is open;
+                // Filter / Create highlight while their own modal is open.
+                const isActive = item.path
+                  ? pathname === item.path && !activeAction
+                  : item.action === activeAction;
+
                 const itemClass = `flex items-center gap-3 p-2.5 lg:p-3 rounded-xl cursor-pointer transition-all ${
                   isActive
                     ? "bg-[#4a3728] text-white shadow-md"
@@ -129,7 +125,10 @@ const SidebarContent = memo(function SidebarContent({
                       <Link
                         href={item.path}
                         prefetch={true}
-                        onClick={onCloseMobile}
+                        onClick={() => {
+                          onCloseMobile();
+                          onNavigate(); // close any open modal right away
+                        }}
                         className={itemClass}
                       >
                         <span className="flex-shrink-0">{item.icon}</span>
@@ -173,7 +172,7 @@ const StudySidebar = () => {
   // ✅ modal states
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
-  
+
   // ✅ mobile sidebar state
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
@@ -245,12 +244,12 @@ const StudySidebar = () => {
   // ✅ Prevent body scroll when mobile sidebar is open
   useEffect(() => {
     if (isMobileSidebarOpen) {
-      document.body.style.overflow = 'hidden';
+      document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = "unset";
     }
     return () => {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = "unset";
     };
   }, [isMobileSidebarOpen]);
 
@@ -258,15 +257,29 @@ const StudySidebar = () => {
     setIsMobileSidebarOpen(false);
   }, []);
 
-  const handleAction = useCallback((action: "filter" | "create") => {
-  if (action === "filter") {
-    setIsCreateGroupOpen(false); // close Create Group
-    setIsFilterOpen(true);
-  } else if (action === "create") {
-    setIsFilterOpen(false);      // close Filter Groups
-    setIsCreateGroupOpen(true);
-  }
-}, []);
+  // Which modal is open right now (drives the sidebar highlight)
+  const activeAction: SidebarAction | null = isFilterOpen
+    ? "filter"
+    : isCreateGroupOpen
+    ? "create"
+    : null;
+
+  // Clicking a page link closes any open modal immediately, even on the same page
+  const handleNavigate = useCallback(() => {
+    setIsFilterOpen(false);
+    setIsCreateGroupOpen(false);
+  }, []);
+
+  // Opening one modal closes the other
+  const handleAction = useCallback((action: SidebarAction) => {
+    if (action === "filter") {
+      setIsCreateGroupOpen(false);
+      setIsFilterOpen(true);
+    } else if (action === "create") {
+      setIsFilterOpen(false);
+      setIsCreateGroupOpen(true);
+    }
+  }, []);
 
   return (
     <>
@@ -274,7 +287,7 @@ const StudySidebar = () => {
       <button
         onClick={() => setIsMobileSidebarOpen(true)}
         className="lg:hidden fixed top-3 right-4 z-[51] flex h-10 w-10 items-center justify-center bg-[#4a3728] text-white rounded-xl shadow-md hover:bg-[#5a4738] active:scale-95 transition"
-         aria-label="Open sidebar"
+        aria-label="Open sidebar"
       >
         <Menu size={22} />
       </button>
@@ -283,7 +296,7 @@ const StudySidebar = () => {
       {isMobileSidebarOpen && (
         <div
           className="lg:hidden fixed inset-0 bg-black/50 z-[55] transition-opacity"
-           onClick={handleCloseMobile}
+          onClick={handleCloseMobile}
         />
       )}
 
@@ -301,7 +314,9 @@ const StudySidebar = () => {
         <SidebarContent
           pathname={pathname}
           unreadCount={unreadCount}
+          activeAction={activeAction}
           onCloseMobile={handleCloseMobile}
+          onNavigate={handleNavigate}
           onAction={handleAction}
         />
       </aside>
