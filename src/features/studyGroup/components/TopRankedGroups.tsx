@@ -61,36 +61,49 @@ const TopRankedCard = ({
     : group.category || "Study group";
 
   return (
-    <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_10px_-4px_rgba(74,55,40,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#cbb8a4] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.14)]">
+    <div className="group flex h-full min-h-[285px] flex-col overflow-hidden rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_10px_-4px_rgba(74,55,40,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#cbb8a4] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.14)]">
       {/* Compact Header */}
-      <div className="flex items-center gap-2.5 border-b border-[#efe7dc] bg-[#faf6f0]/80 px-3 py-2">
-        {group.imgUrl && !imgFailed ? (
-          <img
-            src={group.imgUrl}
-            alt={group.leader}
-            onError={() => setImgFailed(true)}
-            className="h-8 w-8 flex-shrink-0 rounded-full border border-[#d8cbbd] object-cover"
-          />
-        ) : (
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#4a3728] text-xs font-bold text-white">
-            {(group.title || "G").charAt(0).toUpperCase()}
+      <div className="border-b border-[#efe7dc] bg-[#faf6f0]/80 px-3 py-2.5">
+        <div className="flex items-center gap-2.5">
+          {group.imgUrl && !imgFailed ? (
+            <img
+              src={group.imgUrl}
+              alt={group.leader}
+              onError={() => setImgFailed(true)}
+              className="h-9 w-9 flex-shrink-0 rounded-full border border-[#d8cbbd] object-cover"
+            />
+          ) : (
+            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#4a3728] text-xs font-bold text-white">
+              {(group.title || "G").charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="truncate text-[15px] font-bold tracking-tight text-[#3a2a1e]">
+                {group.title}
+              </h3>
+              {group.rank && (
+                <span className="shrink-0 rounded-full border border-[#8b7355]/20 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#6b5847] tabular-nums">
+                  #{group.rank}
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-[#6b5847]">
+              <Award className="h-3 w-3 flex-shrink-0 text-[#8b7355]" />
+              <span className="truncate">{subtitle}</span>
+            </p>
           </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[15px] font-bold tracking-tight text-[#3a2a1e]">
-            {group.title}
-          </h3>
-          <p className="flex items-center gap-1 text-[11px] font-medium text-[#6b5847]">
-            <Award className="h-3 w-3 flex-shrink-0 text-[#8b7355]" />
-            <span className="truncate">{subtitle}</span>
-          </p>
         </div>
       </div>
 
       {/* Body */}
-      <div className="flex flex-1 flex-col gap-2 px-3 pb-3 pt-2.5">
+      <div className="flex flex-1 flex-col gap-2.5 px-3 pb-3 pt-2.5">
+        <p className="line-clamp-2 min-h-[2rem] text-xs leading-snug text-[#6b5847]">
+          {group.description || ""}
+        </p>
+
         <div className="grid grid-cols-2 gap-2">
-          <div className="flex items-center gap-2 rounded-xl border border-[#efe7dc] bg-[#faf6f0]/90 px-2.5 py-2">
+          <div className="flex items-center gap-2 rounded-xl border border-[#efe7dc] bg-[#faf6f0]/90 px-2.5 py-2.5">
             <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-[#8b7355]/10 text-[#6b5847]">
               <TrendingUp className="h-3.5 w-3.5" />
             </span>
@@ -103,7 +116,7 @@ const TopRankedCard = ({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-[#efe7dc] bg-[#faf6f0]/90 px-2.5 py-2">
+          <div className="flex items-center gap-2 rounded-xl border border-[#efe7dc] bg-[#faf6f0]/90 px-2.5 py-2.5">
             <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-[#8b7355]/10 text-[#6b5847]">
               <Users className="h-3.5 w-3.5" />
             </span>
