@@ -1,4 +1,3 @@
-
 //src/app/studyGroup/study/my-groups/page.tsx
 'use client';
 
@@ -9,7 +8,7 @@ import {
   UserPlus, Settings, LogOut, MoreVertical, Target, TrendingUp,
   Award, MessageCircle, Bell, Search, Filter, ChevronRight, X,
   Trash2, Edit, CheckCircle, ChevronDown,
-  Check
+  Check, ArrowRight
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/core/store/store.hooks";
 import { updateGroup, deleteGroup, leaveGroup, selectMyGroups, selectMyGroupsLoading, selectGroupMembers, selectGroupMembersLoading, selectPendingRequests, selectPendingRequestsLoading, selectRespondToRequestLoading, selectAttendanceStatus, selectAttendancePercentage, selectUserStreak } from "@/hooks/studyGroup/features/groups/groupsSlice";
@@ -28,7 +27,7 @@ import { STUDY_PAGE_WRAP } from "@/features/study-group/constants/pageLayout";
 const isGroupLeader = (g: any, uid?: string): boolean =>
   !!g && (g.isCreator === true || (!!uid && g.leaderId === uid));
 
-// ─── SettingsModal (100% unchanged) ───────────────────────────
+// ─── SettingsModal (creator management only) ──────────────────
 const SettingsModal: React.FC<SettingsModalProps> = ({ userId, isOpen, onClose, group, onUpdate, onDelete, onLeave }) => {
   const dispatch = useAppDispatch();
   const { fetchGroupMembers: fetchEnrichedMembers, groupMembers: enrichedMembers, isLoadingGroupMembers: enrichedLoading, getUserInfoSync } = useGroupData();
@@ -727,52 +726,13 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ userId, isOpen, onClose, 
 
             </div>
           </>
-        ) : (
-          <div className="p-4 sm:p-6 space-y-3 sm:space-y-4">
-            <div className="bg-[#f6ede8] rounded-lg p-3 sm:p-4">
-              <h3 className="font-semibold text-[#4a3728] mb-2 sm:mb-3 text-sm sm:text-base">Group Information</h3>
-              <div className="space-y-2 text-xs sm:text-sm">
-                {[
-                  ['Category', group.category || '—'],
-                  ['Admin', isGroupLeader(group, userId) ? 'You' : (group.leaderId ? (getUserInfo(group.leaderId)?.name || '—') : '—')],
-                  ['Daily Goal', group.goalHours ? `${group.goalHours} hours` : '—'],
-                  ['Capacity', `${groupMembers.length || (group as any).currentMemberCount || group.members || 0}/${group.capacity ?? '—'}`],
-                  ['Visibility', group.visibility || '—'],
-                  ['Camera', group.cameraRequired ? 'Required' : 'Optional'],
-                  ['Joined', (() => {
-                    const mine = groupMembers.find((m: any) => m.userId === userId) as any;
-                    const joined = mine?.joinedAt || group.joinedDate;
-                    return joined ? new Date(joined).toLocaleDateString() : '—';
-                  })()],
-                ].map(([l, v]) => (
-                  <div key={l} className="flex justify-between gap-2"><span className="text-[#6b5847]">{l}:</span><span className="font-semibold text-[#4a3728] text-right">{v}</span></div>
-                ))}
-              </div>
-            </div>
-            <div className="bg-[#f6ede8] rounded-lg p-3 sm:p-4">
-              <h3 className="font-semibold text-[#4a3728] mb-2 sm:mb-3 text-sm sm:text-base">Your Stats</h3>
-              <div className="space-y-2 text-xs sm:text-sm">
-                {[
-                  ['Total Study Time', timerStats ? `${(timerStats.totalDurationInHours ?? 0).toFixed(1)} hours` : '—'],
-                  ['Overall Attendance', attendancePercentage?.overallPercentage != null ? `${attendancePercentage.overallPercentage.toFixed(1)}%` : '—'],
-                  ['Day Streak', `${userStreak ?? 0} days`],
-                  ['Rank', group.rank ? `#${group.rank}` : '—'],
-                ].map(([l, v]) => (
-                  <div key={l} className="flex justify-between gap-2"><span className="text-[#6b5847]">{l}:</span><span className="font-semibold text-[#4a3728]">{v}</span></div>
-                ))}
-              </div>
-            </div>
-            <button onClick={handleLeave} className="w-full px-4 py-2.5 sm:py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg font-semibold transition-all flex items-center justify-center gap-2 text-sm sm:text-base">
-              <LogOut size={16} className="sm:w-[18px] sm:h-[18px]" /> Leave Group
-            </button>
-          </div>
-        )}
+        ) : null}
       </div>
     </div>
   );
 };
 
-// ─── GroupCard (100% unchanged) ───────────────────────────────
+// ─── GroupCard ────────────────────────────────────────────────
 interface GroupCardProps {
   userId: string;
   group: Group;
@@ -780,14 +740,13 @@ interface GroupCardProps {
   groupStudyTime?: number;
   attendancePercent?: number;
   onSettingsClick: (group: Group) => void;
-  onOpenClick: (groupId: string) => void;
+  onSelect: (group: Group) => void;      // card click → details popup
+  onOpenClick: (group: Group) => void;   // Open button → confirmation popup
 }
 
-const GroupCard: React.FC<GroupCardProps> = memo(({ userId, group, timerStats, groupStudyTime, attendancePercent, onSettingsClick, onOpenClick }) => (
+const GroupCard: React.FC<GroupCardProps> = memo(({ userId, group, timerStats, groupStudyTime, attendancePercent, onSettingsClick, onSelect, onOpenClick }) => (
   <div
-    onClick={
-      () => onOpenClick((group as any).groupId)
-    }
+    onClick={() => onSelect(group)}
     className="bg-white rounded-lg sm:rounded-xl border-2 border-[#e0d8cf] hover:border-[#8b7355] hover:shadow-lg transition-all duration-200 overflow-hidden cursor-pointer">
     <div className="p-3 sm:p-4 bg-[#f6ede8] border-b border-[#e0d8cf]">
       <div className="flex items-start justify-between mb-2">
@@ -854,9 +813,24 @@ const GroupCard: React.FC<GroupCardProps> = memo(({ userId, group, timerStats, g
           }
         </span>
       </div>
-      <button onClick={(e) => { e.stopPropagation(); onSettingsClick(group); }} className="px-2 sm:px-3 py-1 sm:py-1.5 bg-[#f6ede8] hover:bg-[#e0d8cf] text-[#4a3728] rounded-lg text-[10px] sm:text-xs font-semibold transition-all flex items-center gap-1">
-        <Settings size={12} className="sm:w-[14px] sm:h-[14px]" /><span className="hidden xs:inline">{isGroupLeader(group, userId) ? 'Manage' : 'Info'}</span>
-      </button>
+      <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+        <button
+          onClick={(e) => { e.stopPropagation(); onOpenClick(group); }}
+          className="px-2 sm:px-3 py-1 sm:py-1.5 bg-[#4a3728] hover:bg-[#3a2a1e] text-white rounded-lg text-[10px] sm:text-xs font-semibold transition-all flex items-center gap-1"
+        >
+          Open <ArrowRight size={12} className="sm:w-[14px] sm:h-[14px]" />
+        </button>
+        {/* Manage is only for the group creator; members use the details popup */}
+        {isGroupLeader(group, userId) && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onSettingsClick(group); }}
+            className="px-2 sm:px-3 py-1 sm:py-1.5 bg-[#f6ede8] hover:bg-[#e0d8cf] text-[#4a3728] rounded-lg text-[10px] sm:text-xs font-semibold transition-all flex items-center gap-1"
+          >
+            <Settings size={12} className="sm:w-[14px] sm:h-[14px]" />
+            <span className="hidden xs:inline">Manage</span>
+          </button>
+        )}
+      </div>
     </div>
   </div>
 ));
@@ -873,10 +847,19 @@ export default function MyGroups() {
   const myGroups = useAppSelector(selectMyGroups);
   const myGroupsLoading = useAppSelector(selectMyGroupsLoading);
   const timerStats = useAppSelector(selectTimerStats);
+  const {
+    fetchGroupMembers,
+    getUserInfoSync,
+    groupMembers: detailsMembers,
+    isLoadingGroupMembers: detailsMembersLoading,
+  } = useGroupData();
   const groups = myGroups as any[];
   const [activeTab, setActiveTab] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [settingsGroup, setSettingsGroup] = useState<Group | null>(null);
+  const [detailsGroup, setDetailsGroup] = useState<any | null>(null); // details popup
+  const [confirmGroup, setConfirmGroup] = useState<any | null>(null); // "Open this group?" popup
+  const [showMembers, setShowMembers] = useState<boolean>(false);     // members list inside details popup
 
   const handleLeaveGroup = (groupId: string): void => {
     dispatch(leaveGroupThunk(groupId))
@@ -903,9 +886,41 @@ export default function MyGroups() {
     router.push(`/study/my-groups/${groupId}`);
   }, [router]);
 
+  // Step 1: Open clicked → ask for confirmation first
+  const handleRequestOpen = useCallback((group: any): void => {
+    setConfirmGroup(group);
+  }, []);
+
+  // Step 2: confirmed → actually open the group
+  const handleConfirmOpen = (): void => {
+    const group = confirmGroup;
+    if (!group) return;
+    setConfirmGroup(null);
+    setDetailsGroup(null);
+    handleOpenGroup(group.groupId);
+  };
+
   const handleSettingsClick = useCallback((group: Group): void => {
     setSettingsGroup(group);
   }, []);
+
+  // ESC closes the top-most popup first
+  useEffect(() => {
+    if (!detailsGroup && !confirmGroup) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (confirmGroup) setConfirmGroup(null);
+      else setDetailsGroup(null);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [detailsGroup, confirmGroup]);
+
+  // Load member/user info so the admin and members' names and avatars are available
+  useEffect(() => {
+    setShowMembers(false); // collapse the members list for each newly opened group
+    if (detailsGroup?.groupId) fetchGroupMembers(detailsGroup.groupId);
+  }, [detailsGroup?.groupId]);
 
   const filteredGroups = useMemo(() => {
     const q = searchQuery.toLowerCase();
@@ -939,6 +954,18 @@ export default function MyGroups() {
     dispatch(fetchAttendancePercentageThunk());    
   }, [dispatch]);
 
+  // Admin info for the details popup
+  const adminInfo: any = detailsGroup?.leaderId ? getUserInfoSync(detailsGroup.leaderId) : null;
+  const adminIsYou = !!detailsGroup && isGroupLeader(detailsGroup, user?.userId);
+  const adminName: string = adminIsYou ? 'You' : adminInfo?.name || '—';
+
+  // Members for the details popup (leader first, then by join date)
+  const sortedMembers: any[] = [...((detailsMembers as any[]) ?? [])].sort((a: any, b: any) => {
+    if (a.role === 'leader' && b.role !== 'leader') return -1;
+    if (b.role === 'leader' && a.role !== 'leader') return 1;
+    return new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime();
+  });
+  const memberCount: number = sortedMembers.length || detailsGroup?.currentMemberCount || 0;
 
   return (
     <div className="min-h-screen w-full py-3 sm:py-4 md:py-6 lg:py-8">
@@ -1019,7 +1046,8 @@ export default function MyGroups() {
                 timerStats={timerStats}
                 attendancePercent={attendancePercentage?.overallPercentage}
                 onSettingsClick={handleSettingsClick}
-                onOpenClick={handleOpenGroup}
+                onSelect={setDetailsGroup}
+                onOpenClick={handleRequestOpen}
                 userId={user?.userId ?? ''}
               />
             ))}
@@ -1046,9 +1074,193 @@ export default function MyGroups() {
             onLeave={handleLeaveGroup}
           />
         )}
+
+        {/* Group details popup */}
+        {detailsGroup && (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+            onClick={() => setDetailsGroup(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Group details"
+              className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[#e0d8cf] bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-[#4a3728] break-words">{detailsGroup.title}</h3>
+                  {isGroupLeader(detailsGroup, user?.userId) && (
+                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#8b7355] px-2 py-0.5 text-[10px] font-bold text-white">
+                      <Crown size={10} /> Creator
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailsGroup(null)}
+                  aria-label="Close details"
+                  className="p-1 text-gray-400 hover:text-gray-600"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {detailsGroup.description && (
+                <p className="mt-3 text-sm text-[#6b5847]">{detailsGroup.description}</p>
+              )}
+
+              {/* Admin profile */}
+              <div className="mt-4 flex items-center gap-3 rounded-xl border border-[#e0d8cf] bg-white p-3">
+                {adminInfo?.avatar ? (
+                  <img
+                    src={adminInfo.avatar}
+                    alt={adminName}
+                    className="h-10 w-10 flex-shrink-0 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-[#8b7355] text-xs font-bold text-white">
+                    {adminName === '—' ? 'A' : adminName.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8b7355]">Admin</p>
+                  <p className="truncate text-sm font-bold text-[#4a3728]">{adminName}</p>
+                </div>
+                <Crown size={14} className="ml-auto flex-shrink-0 text-[#8b7355]" />
+              </div>
+
+              <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#f6ede8] p-3 text-xs text-[#4a3728]">
+                {[
+                  ['Category', detailsGroup.category || '—'],
+                  ['Visibility', detailsGroup.visibility || '—'],
+                  ['Members', `${detailsGroup.currentMemberCount ?? detailsGroup.members ?? 0}/${detailsGroup.capacity ?? '—'}`],
+                  ['Daily Goal', detailsGroup.goalHours ? `${detailsGroup.goalHours}h` : '—'],
+                  ['Camera', detailsGroup.cameraRequired ? 'Required' : 'Optional'],
+                  ['Attendance', detailsGroup.attendanceRequired
+                    ? `Required${detailsGroup.minAttendancePercent ? ` (≥${detailsGroup.minAttendancePercent}%)` : ''}`
+                    : 'Not required'],
+                  ['Streak', detailsGroup.streak ?? '—'],
+                  ['Rank', detailsGroup.rank ? `#${detailsGroup.rank}` : '—'],
+                ].map(([label, value]) => (
+                  <div key={label as string}>
+                    <dt className="text-[#6b5847]">{label}</dt>
+                    <dd className="font-semibold capitalize">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              {/* View members */}
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowMembers((s) => !s)}
+                  aria-expanded={showMembers}
+                  className="flex w-full items-center justify-between rounded-xl border border-[#e0d8cf] bg-white px-3 py-2.5 text-sm font-semibold text-[#4a3728] transition hover:border-[#8b7355] hover:bg-[#f6ede8]"
+                >
+                  <span className="flex items-center gap-2">
+                    <Users size={14} className="text-[#8b7355]" />
+                    {showMembers ? 'Hide members' : 'View members'} ({memberCount})
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`text-[#8b7355] transition-transform ${showMembers ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {showMembers && (
+                  <div className="mt-2 max-h-56 space-y-2 overflow-y-auto pr-1">
+                    {detailsMembersLoading ? (
+                      <div className="py-4 text-center text-xs text-[#6b5847]">Loading members...</div>
+                    ) : sortedMembers.length === 0 ? (
+                      <div className="py-4 text-center text-xs text-[#6b5847]">No members found</div>
+                    ) : (
+                      sortedMembers.map((member: any) => {
+                        const info: any = getUserInfoSync(member.userId);
+                        const isMe = member.userId === user?.userId;
+                        const name: string = isMe ? 'You' : info?.name || 'Member';
+                        return (
+                          <div
+                            key={member.userId}
+                            className="flex items-center gap-3 rounded-lg border border-[#e0d8cf] bg-[#fdf9f6] p-2.5"
+                          >
+                            {info?.avatar ? (
+                              <img
+                                src={info.avatar}
+                                alt={name}
+                                className="h-9 w-9 flex-shrink-0 rounded-full object-cover"
+                              />
+                            ) : (
+                              <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-[#e0d8cf] text-xs font-bold text-[#4a3728]">
+                                {name.slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold text-[#4a3728]">{name}</p>
+                              <p className="text-[10px] text-[#6b5847]">
+                                {member.role === 'leader' ? '👑 Admin' : 'Member'}
+                                {member.joinedAt ? ` • Joined ${new Date(member.joinedAt).toLocaleDateString()}` : ''}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setDetailsGroup(null)}
+                  className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Open confirmation popup */}
+        {confirmGroup && (
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+            onClick={() => setConfirmGroup(null)}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="Confirm open group"
+              className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-bold text-[#4a3728]">Open this group?</h3>
+              <p className="mt-1 text-sm text-[#6b5847]">
+                You&apos;re about to enter the meet for <b>{confirmGroup.title}</b>.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmGroup(null)}
+                  className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmOpen}
+                  className="rounded-lg bg-[#4a3728] px-4 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
+                >
+                  Yes, open
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div >
   );
 }
-
-
