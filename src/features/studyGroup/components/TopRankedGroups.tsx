@@ -63,7 +63,7 @@ const TopRankedCard = ({
   return (
     <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_10px_-4px_rgba(74,55,40,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#cbb8a4] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.14)]">
       {/* Compact Header */}
-      <div className="flex items-center gap-2.5 border-b border-[#efe7dc] bg-[#faf6f0]/80 px-3.5 py-2.5">
+      <div className="flex items-center gap-2.5 border-b border-[#efe7dc] bg-[#faf6f0]/80 px-3 py-2">
         {group.imgUrl && !imgFailed ? (
           <img
             src={group.imgUrl}
@@ -88,7 +88,7 @@ const TopRankedCard = ({
       </div>
 
       {/* Body */}
-      <div className="flex flex-1 flex-col gap-2.5 px-3.5 pb-3.5 pt-3">
+      <div className="flex flex-1 flex-col gap-2 px-3 pb-3 pt-2.5">
         <div className="grid grid-cols-2 gap-2">
           <div className="flex items-center gap-2 rounded-xl border border-[#efe7dc] bg-[#faf6f0]/90 px-2.5 py-2">
             <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-[#8b7355]/10 text-[#6b5847]">
@@ -350,7 +350,7 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
         subtitle="Join the most active and successful study communities"
       />
 
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 justify-items-stretch gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 justify-items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {displayedGroups.map(group => (
           <div key={group.id} className="h-full">
             <TopRankedCard group={group} onJoinClick={handleJoinClick} />

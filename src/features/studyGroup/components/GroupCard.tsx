@@ -142,7 +142,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
   return (
     <div className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_10px_-4px_rgba(74,55,40,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#cbb8a4] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.14)]">
       {/* Compact Header */}
-      <div className="border-b border-[#efe7dc] bg-[#faf6f0]/80 px-3.5 py-2.5">
+      <div className="border-b border-[#efe7dc] bg-[#faf6f0]/80 px-3 py-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="line-clamp-1 text-[15px] font-bold tracking-tight text-[#3a2a1e]">
             {group.title}
@@ -176,7 +176,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
       </div>
 
       {/* Body */}
-      <div className="flex flex-1 flex-col gap-2.5 px-3.5 pb-3.5 pt-3">
+      <div className="flex flex-1 flex-col gap-2 px-3 pb-3 pt-2.5">
         <p className="line-clamp-2 min-h-[2rem] text-xs leading-snug text-[#6b5847]">
           {group.description}
         </p>
