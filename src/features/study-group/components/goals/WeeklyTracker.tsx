@@ -104,7 +104,7 @@ export default function WeeklyTracker() {
     const remaining = goal.targetHours - goal.currentHours;
 
     if (Number(hoursInput) > remaining) {
-      alert(`Sirf ${remaining}h remaining hai. ${remaining}h ya kam enter karo.`);
+      alert(`Only ${remaining}h remaining. Enter ${remaining}h or less.`);
       return;
     }
 

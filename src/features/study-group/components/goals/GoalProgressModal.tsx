@@ -106,7 +106,7 @@ export default function GoalProgressModal({
           />
           {Number(hoursInput) > remaining && remaining > 0 && (
             <p className="text-xs text-green-700 mt-1 font-semibold">
-              Target should be {remaining}h or less. Aap goal complete kar sakte ho!
+              Target should be {remaining}h or less. You can complete your goal!
             </p>
           )}
           {Number(hoursInput) == remaining && remaining > 0 && (

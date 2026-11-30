@@ -61,7 +61,7 @@ export const CatchUpSection: React.FC<CatchUpSectionProps> = ({ items, isLoading
             >
                 <SectionHeader icon={<i className="ri-calendar-event-fill"></i>} title="Catch Up" />
                 <p className="text-center text-[#4a3728]/70 py-8 font-medium">
-                    Abhi koi naya update nahi hai apne connections se. Baad mein check karo!
+                    No new updates from your connections right now. Check back later!
                 </p>
             </div>
         );

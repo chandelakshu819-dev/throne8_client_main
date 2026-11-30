@@ -577,7 +577,7 @@ const ServicesSection: React.FC<ServicesSectionProps> = ({
 
   const handleLeaveFromModal = async () => {
     if (!detailGroup) return;
-    if (!window.confirm("Kya aap sach me is group session se leave/cancel karna chahte hain?")) return;
+    if (!window.confirm("Are you sure you want to leave/cancel this group session?")) return;
     setGroupActionBusy(true);
     setGroupActionError(null);
     try {

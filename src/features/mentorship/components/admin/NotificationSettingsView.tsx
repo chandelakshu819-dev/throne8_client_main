@@ -138,7 +138,7 @@ export default function NotificationSettingsView() {
 
       <p className="text-xs text-[#8a7a6a]">
         Placeholders: {"{date} {time} {title} {recipientName} {mentorName} {menteeName}"}. Session details, &quot;Join
-        session&quot; button aur Throne8 footer har email me apne aap aate hain.
+        session&quot; button and the Throne8 footer are added to every email automatically.
       </p>
 
       <button

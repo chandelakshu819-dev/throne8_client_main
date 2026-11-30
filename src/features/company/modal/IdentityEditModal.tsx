@@ -149,7 +149,7 @@ export default function IdentityEditModal({ companyId, activeSection, onClose, o
 
     const handleTimelineSave = async () => {
         if (!timelineForm.title.trim() || !timelineForm.description.trim()) {
-            setTimelineError('Title aur Description required hain');
+            setTimelineError('Title and Description are required');
             return;
         }
         setTimelineSaving(true);
@@ -176,7 +176,7 @@ export default function IdentityEditModal({ companyId, activeSection, onClose, o
 
     const handleTestimonialSave = async () => {
         if (!testimonialForm.authorName.trim() || !testimonialForm.message.trim()) {
-            setTestimonialError('Author Name aur Message required hain');
+            setTestimonialError('Author Name and Message are required');
             return;
         }
         setTestimonialSaving(true);
@@ -209,7 +209,7 @@ export default function IdentityEditModal({ companyId, activeSection, onClose, o
 
     const handleProductSave = async () => {
         if (!productForm.name.trim() || !productForm.description.trim()) {
-            setProductError('Name aur Description required hain');
+            setProductError('Name and Description are required');
             return;
         }
         setProductSaving(true);

@@ -89,7 +89,7 @@ const QueryModal: React.FC<QueryModalProps> = ({ mentorId, mentorName, price, on
                 <textarea
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="Apna sawaal saaf tarike se likho (min 20 characters)"
+                    placeholder="Describe your question clearly (min 20 characters)"
                     maxLength={500}
                     rows={4}
                     style={{
@@ -106,7 +106,7 @@ const QueryModal: React.FC<QueryModalProps> = ({ mentorId, mentorName, price, on
                 />
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "16px" }}>
                     <span style={{ fontSize: "11px", color: questionTooShort ? "#ef4444" : C.mid }}>
-                        {questionTooShort ? "Kam se kam 20 characters likho" : ""}
+                        {questionTooShort ? "Enter at least 20 characters" : ""}
                     </span>
                     <span style={{ fontSize: "11px", color: C.mid }}>{question.length}/500</span>
                 </div>
@@ -117,7 +117,7 @@ const QueryModal: React.FC<QueryModalProps> = ({ mentorId, mentorName, price, on
                 <textarea
                     value={context}
                     onChange={(e) => setContext(e.target.value)}
-                    placeholder="Koi background detail jo mentor ko jaanni chahiye"
+                    placeholder="Any background details the mentor should know"
                     maxLength={1000}
                     rows={3}
                     style={{
@@ -145,7 +145,7 @@ const QueryModal: React.FC<QueryModalProps> = ({ mentorId, mentorName, price, on
                             color: C.mid,
                         }}
                     >
-                        Payment step yahan aayega (Razorpay) - abhi seedha submit ho raha hai bina payment ke, isko session booking ke payment flow se connect karna baaki hai.
+                        The payment step (Razorpay) will appear here. For now the query is submitted without payment; it still needs to be connected to the session booking payment flow.
                     </div>
                 )}
 
