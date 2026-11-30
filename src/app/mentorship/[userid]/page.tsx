@@ -49,17 +49,21 @@ export default function ThroneUltraPremium() {
     // Mentor Data for the landing page mentor
     const [pageMentorData, setPageMentorData] = useState<any>(null);
 
-    // Ek hi baar mentors fetch: Find Mentor modal aur Our Impact stats dono isse chalte hain
+    // Industry mentors (Mentor collection): used by the Find Mentor modal and Our Impact stats
     const [mentorsRaw, setMentorsRaw] = useState<any[]>([]);
     const [mentorsTotal, setMentorsTotal] = useState(0);
     const [mentorsLoading, setMentorsLoading] = useState(true);
+
+    // College mentors (SeniorMentorApplication): only the total count is needed here
+    const [collegeTotal, setCollegeTotal] = useState(0);
+    const [collegeLoading, setCollegeLoading] = useState(true);
 
     const { profileImageUrl, loadProfile } = useProfile();
     const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
     // Auto-open BecomeMentorModal when navigated here from ProfileDropdown
     // "Apply to unlock" link (?openMentorForm=true)
-    // Sirf logged-in user ke liye. Logged out ho to pehle login par bhejo.
+    // Only for logged-in users. If logged out, send to login first.
     useEffect(() => {
         if (searchParams?.get("openMentorForm") !== "true") return;
         if (authLoading) return;
@@ -87,21 +91,22 @@ export default function ThroneUltraPremium() {
         }
     }, [user]);
 
+    // Industry mentors (single fetch shared by the modal and the stats)
     useEffect(() => {
         let active = true;
         MentorService.getAllMentors({ page: 1, limit: 50 })
             .then((res: any) => {
                 if (!active) return;
                 const list = Array.isArray(res?.data) ? res.data : [];
-                // Duplicate mentorId hata do
+                // Remove duplicate mentorIds
                 const unique = list.filter(
                     (m: any, idx: number, arr: any[]) =>
                         arr.findIndex((x) => x.mentorId === m.mentorId) === idx
                 );
                 setMentorsRaw(unique);
 
-                // Agar API total bhejti hai (limit 50 se zyada mentors) to wo use hoga.
-                // Field ka naam alag ho to yahan adjust kar lena.
+                // If the API returns a total (more than the 50 limit) it is used.
+                // Adjust the field name here if your API uses a different one.
                 const apiTotal = Number(res?.pagination?.total ?? res?.total);
                 setMentorsTotal(Number.isFinite(apiTotal) && apiTotal > 0 ? apiTotal : unique.length);
             })
@@ -111,6 +116,25 @@ export default function ThroneUltraPremium() {
                 setMentorsTotal(0);
             })
             .finally(() => active && setMentorsLoading(false));
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    // College mentors: limit 1 is enough because only meta.total is used
+    useEffect(() => {
+        let active = true;
+        MentorService.getPublicSeniorMentors({ page: 1, limit: 1 })
+            .then((res) => {
+                if (!active) return;
+                const total = Number(res?.meta?.total ?? res?.data?.length ?? 0);
+                setCollegeTotal(Number.isFinite(total) && total > 0 ? total : 0);
+            })
+            .catch(() => {
+                if (!active) return;
+                setCollegeTotal(0);
+            })
+            .finally(() => active && setCollegeLoading(false));
         return () => {
             active = false;
         };
@@ -168,7 +192,7 @@ export default function ThroneUltraPremium() {
         else if (compareList.length < 3) setCompareList([...compareList, id]);
     };
 
-    // Find Mentor modal ke liye mentors (role/company ab " @ " aur " at " dono se parse hote hain)
+    // Mentors for the Find Mentor modal (role/company are parsed from both " @ " and " at ")
     const findMentorMentors = useMemo(
         () =>
             mentorsRaw.map((m: any) => {
@@ -204,7 +228,10 @@ export default function ThroneUltraPremium() {
         [mentorsRaw]
     );
 
-    // Our Impact ke real numbers (hardcoded 3000+/350K+/70+ ki jagah)
+    // Stats are shown only after BOTH mentor fetches are done
+    const statsLoading = mentorsLoading || collegeLoading;
+
+    // Real numbers for Our Impact (and CTASection, which still uses sessions/domains)
     const impactStats = useMemo(() => {
         const sessions = mentorsRaw.reduce(
             (sum, m) =>
@@ -218,8 +245,19 @@ export default function ThroneUltraPremium() {
         mentorsRaw.forEach((m) => {
             if (Array.isArray(m.domains)) m.domains.forEach((d: string) => d && domainSet.add(d));
         });
-        return { mentors: mentorsTotal, sessions, domains: domainSet.size };
-    }, [mentorsRaw, mentorsTotal]);
+
+        const industryMentors = mentorsTotal;
+        const collegeMentors = collegeTotal;
+
+        return {
+            // Total active mentors = industry + college
+            mentors: industryMentors + collegeMentors,
+            sessions,
+            domains: domainSet.size,
+            collegeMentors,
+            industryMentors,
+        };
+    }, [mentorsRaw, mentorsTotal, collegeTotal]);
 
     const pageMentorName = pageMentorData
         ? `${pageMentorData.user?.firstName ?? ""} ${pageMentorData.user?.lastName ?? ""}`.trim()
@@ -257,7 +295,7 @@ export default function ThroneUltraPremium() {
                     userId={user?.userId}
                     isLoading={authLoading}
                     isLoggedIn={isAuthenticated}
-                    mentorCount={mentorsLoading ? undefined : impactStats.mentors}
+                    mentorCount={statsLoading ? undefined : impactStats.mentors}
                 />
             </main>
 
@@ -294,8 +332,9 @@ export default function ThroneUltraPremium() {
                 toggleCompare={toggleCompare}
                 compareList={compareList}
             />
-                        {/* Company Logos (real mentors' companies) */}
-                        <CompanyLogosSection mentors={mentorsRaw} />
+
+            {/* Company Logos (real mentors' companies) */}
+            <CompanyLogosSection mentors={mentorsRaw} />
 
             {/* 1-to-1 Mentorship Services */}
             <MentorshipServicesSection
@@ -317,13 +356,13 @@ export default function ThroneUltraPremium() {
             />
 
             {/* Our Impact (real numbers) */}
-            <OurImpactSection stats={mentorsLoading ? undefined : impactStats} />
+            <OurImpactSection stats={statsLoading ? undefined : impactStats} />
 
             {/* Unstoppable Advantage */}
             <UnstoppableAdvantageSection />
 
             {/* CTA Section */}
-            <CTASection stats={mentorsLoading ? undefined : impactStats} />
+            <CTASection stats={statsLoading ? undefined : impactStats} />
 
             {/* FAQs */}
             <FAQSection openFaq={openFaq} setOpenFaq={setOpenFaq} />

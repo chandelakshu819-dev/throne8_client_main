@@ -1,6 +1,6 @@
 "use client";
 //src/features/mentorship/components/sections/OurImpactSection.tsx
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Users, GraduationCap, Briefcase, ArrowRight } from "lucide-react";
 
@@ -17,13 +17,16 @@ interface OurImpactSectionProps {
 /*  Hooks                                                                     */
 /* -------------------------------------------------------------------------- */
 
-/** Becomes true once the element scrolls into view (fires only once) */
+/**
+ * Becomes true once the element scrolls into view (fires only once).
+ * Uses a callback ref so it still works when the element mounts later
+ * (the component renders null until data arrives).
+ */
 function useInView<T extends HTMLElement>(threshold = 0.25) {
-    const ref = useRef<T | null>(null);
+    const [node, setNode] = useState<T | null>(null);
     const [inView, setInView] = useState(false);
 
     useEffect(() => {
-        const node = ref.current;
         if (!node) return;
 
         // Fallback for very old browsers without IntersectionObserver
@@ -44,9 +47,9 @@ function useInView<T extends HTMLElement>(threshold = 0.25) {
 
         observer.observe(node);
         return () => observer.disconnect();
-    }, [threshold]);
+    }, [node, threshold]);
 
-    return { ref, inView };
+    return { ref: setNode, inView };
 }
 
 /** Animates a number from 0 to target when `active` becomes true */
@@ -107,18 +110,20 @@ function SplitRing({ collegePct, active }: { collegePct: number; active: boolean
                 strokeOpacity="0.45"
                 strokeWidth="9"
             />
-            {/* College share (brown) drawn on top */}
-            <circle
-                cx="140"
-                cy="140"
-                r={radius}
-                fill="none"
-                stroke="#4a3728"
-                strokeWidth="9"
-                strokeLinecap="round"
-                strokeDasharray={`${collegeLength} ${circumference}`}
-                style={{ transition: "stroke-dasharray 1.4s cubic-bezier(0.22, 1, 0.36, 1)" }}
-            />
+            {/* College share (brown) drawn on top. Hidden when 0% so no stray dot appears */}
+            {collegePct > 0 && (
+                <circle
+                    cx="140"
+                    cy="140"
+                    r={radius}
+                    fill="none"
+                    stroke="#4a3728"
+                    strokeWidth="9"
+                    strokeLinecap="round"
+                    strokeDasharray={`${collegeLength} ${circumference}`}
+                    style={{ transition: "stroke-dasharray 1.4s cubic-bezier(0.22, 1, 0.36, 1)" }}
+                />
+            )}
         </svg>
     );
 }

@@ -28,11 +28,11 @@ import {
     GradientColor
 } from "./mentorship/types"
 import HeroSection from "./mentorship/components/sections/HeroSection"
-import { FAQS, GRADIENT_COLORS, MASTERCLASSES, MENTORS, SESSION_TYPES, TOP_COMPANIES, TOP_COMPANIES_ROW2, UPCOMING_MASTERCLASSES,  } from "./mentorship/constants/mock.data"
+import { FAQS, GRADIENT_COLORS, MASTERCLASSES, MENTORS, SESSION_TYPES, TOP_COMPANIES, TOP_COMPANIES_ROW2, UPCOMING_MASTERCLASSES, } from "./mentorship/constants/mock.data"
 
 export {
     Navigation,
-    MENTORS, 
+    MENTORS,
     FAQS,
     SESSION_TYPES,
     MASTERCLASSES,
@@ -40,7 +40,7 @@ export {
     TOP_COMPANIES,
     TOP_COMPANIES_ROW2,
     GRADIENT_COLORS,
-    
+
     Sidebar,
     ActionCardsSection,
     ActionCardsSectionProps,
