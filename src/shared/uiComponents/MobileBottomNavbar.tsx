@@ -225,16 +225,21 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
   const visibleTabs = tabs.filter((t) => t.enabled);
 
   return (
+    // Floating pill navbar: screen ke edges se chipka nahi, neeche center me.
+    // Scroll down par width + height dono shrink (sirf icons), scroll up par wapas poora.
     <nav
       aria-label="Mobile Bottom Navigation"
       data-compact={compact}
-      className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-[#FAF6F0]/95 backdrop-blur-xl border-t border-[#E5D9CE] shadow-[0_-4px_24px_rgba(74,55,40,0.08)]"
-      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      className="fixed bottom-0 left-0 right-0 z-50 lg:hidden flex justify-center px-3 pointer-events-none"
+      style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.5rem)" }}
     >
       <div
-        className={`flex items-stretch px-1 max-w-md mx-auto transition-[height] duration-300 ease-out motion-reduce:transition-none ${
-          compact ? "h-11" : "h-16"
+        className={`pointer-events-auto flex items-stretch w-full px-1.5 rounded-full bg-[#FAF6F0]/95 backdrop-blur-xl border border-[#E5D9CE] shadow-[0_6px_24px_rgba(74,55,40,0.16)] transition-[height,max-width] duration-300 ease-out motion-reduce:transition-none ${
+          compact ? "h-10" : "h-14"
         }`}
+        style={{
+          maxWidth: compact ? `${visibleTabs.length * 3 + 1}rem` : "24rem",
+        }}
       >
         {visibleTabs.map((tab) => (
           <Link
@@ -245,11 +250,6 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
             aria-label={tab.label}
             className="group relative flex-1 min-w-0 flex flex-col items-center justify-center h-full py-1 text-center select-none transition-transform duration-150 active:scale-95"
           >
-            {/* Top active indicator line */}
-            {tab.isActive && (
-              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-b-full bg-gradient-to-r from-[#c4963a] via-[#4a3728] to-[#c4963a] shadow-sm animate-fadeIn" />
-            )}
-
             {/* Icon with active badge & pill background */}
             <div
               className={`relative flex items-center justify-center rounded-xl transition-all duration-200 ${
