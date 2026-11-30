@@ -53,6 +53,28 @@ export interface SeniorMentorApplication {
   rejectionReason?: string;
   freePolicyAcceptedAt?: string;
   isActive: boolean;
+  stats?: {
+    averageRating: number;
+    totalReviews: number;
+    completedSessions?: number;
+    juniorsHelped?: number;
+    xp?: number;
+    rank?: {
+      key: string;
+      name: string;
+      description?: string;
+      currentRankMinXP: number;
+      nextRank: string | null;
+      nextRankName: string | null;
+      nextRankMinXP: number | null;
+      xpNeededForNextRank: number;
+      progress: number;
+    };
+    perks?: {
+      visibility: string;
+      groupCapacity: number;
+    };
+  };
   createdAt: string;
   updatedAt: string;
 }

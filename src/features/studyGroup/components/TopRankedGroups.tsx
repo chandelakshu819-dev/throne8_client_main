@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { TrendingUp, Users, Award, Trophy } from "lucide-react";
+import { TrendingUp, Users, Award } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectJoinLoading, selectTopRankedGroups, selectTopRankedGroupsLoading } from "@/hooks/studyGroup/features/groups/groupsSlice";
 import { useGroupData } from "@/features/study-group/hooks/useGroupData";
@@ -61,63 +61,88 @@ const TopRankedCard = ({
     : group.category || "Study group";
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-xl bg-white shadow-md transition-shadow duration-300 hover:shadow-lg">
-      {/* Gradient header */}
-      <div className="flex items-center gap-3 bg-gradient-to-br from-[#4a3728] to-[#8b6f47] px-5 py-4">
-        {group.imgUrl && !imgFailed ? (
-          <img
-            src={group.imgUrl}
-            alt={group.leader}
-            onError={() => setImgFailed(true)}
-            className="h-11 w-11 flex-shrink-0 rounded-full border-2 border-white/80 object-cover"
-          />
-        ) : (
-          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-bold text-white">
-            {(group.title || "G").charAt(0).toUpperCase()}
+    <div className="group flex h-full min-h-[285px] flex-col overflow-hidden rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_10px_-4px_rgba(74,55,40,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#cbb8a4] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.14)]">
+      {/* Compact Header */}
+      <div className="border-b border-[#efe7dc] bg-[#faf6f0]/80 px-3 py-2.5">
+        <div className="flex items-center gap-2.5">
+          {group.imgUrl && !imgFailed ? (
+            <img
+              src={group.imgUrl}
+              alt={group.leader}
+              onError={() => setImgFailed(true)}
+              className="h-9 w-9 flex-shrink-0 rounded-full border border-[#d8cbbd] object-cover"
+            />
+          ) : (
+            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#4a3728] text-xs font-bold text-white">
+              {(group.title || "G").charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="truncate text-[15px] font-bold tracking-tight text-[#3a2a1e]">
+                {group.title}
+              </h3>
+              {group.rank && (
+                <span className="shrink-0 rounded-full border border-[#8b7355]/20 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#6b5847] tabular-nums">
+                  #{group.rank}
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-[#6b5847]">
+              <Award className="h-3 w-3 flex-shrink-0 text-[#8b7355]" />
+              <span className="truncate">{subtitle}</span>
+            </p>
           </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-lg font-bold text-white">{group.title}</h3>
-          <p className="flex items-center gap-1 text-[13px] text-[#f3e6d8]">
-            <Award className="h-3.5 w-3.5 flex-shrink-0" />
-            <span className="truncate">{subtitle}</span>
-          </p>
         </div>
       </div>
 
       {/* Body */}
-      <div className="flex flex-1 flex-col gap-4 px-5 pb-5 pt-4">
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl bg-[#faf5ef] px-3 py-2.5">
-            <div className="mb-1 flex items-center gap-1.5">
-              <TrendingUp className="h-3.5 w-3.5 text-[#8b6f47]" />
-              <span className="text-xs text-[#6b5648]">Attendance</span>
+      <div className="flex flex-1 flex-col gap-2.5 px-3 pb-3 pt-2.5">
+        <p className="line-clamp-2 min-h-[2rem] text-xs leading-snug text-[#6b5847]">
+          {group.description || ""}
+        </p>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex items-center gap-2 rounded-xl border border-[#efe7dc] bg-[#faf6f0]/90 px-2.5 py-2.5">
+            <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-[#8b7355]/10 text-[#6b5847]">
+              <TrendingUp className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold leading-none text-[#3a2a1e] tabular-nums">
+                {attendance}%
+              </p>
+              <p className="mt-0.5 truncate text-[11px] font-medium text-[#745f4e]">
+                Attendance
+              </p>
             </div>
-            <p className="text-xl font-bold leading-tight text-[#3a281c]">{attendance}%</p>
           </div>
-          <div className="rounded-xl bg-[#faf5ef] px-3 py-2.5">
-            <div className="mb-1 flex items-center gap-1.5">
-              <Users className="h-3.5 w-3.5 text-[#8b6f47]" />
-              <span className="text-xs text-[#6b5648]">Members</span>
+          <div className="flex items-center gap-2 rounded-xl border border-[#efe7dc] bg-[#faf6f0]/90 px-2.5 py-2.5">
+            <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-[#8b7355]/10 text-[#6b5847]">
+              <Users className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold leading-none text-[#3a2a1e] tabular-nums">
+                {memberCount}/{group.capacity}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] font-medium text-[#745f4e]">
+                Members
+              </p>
             </div>
-            <p className="text-xl font-bold leading-tight text-[#3a281c]">
-              {memberCount}/{group.capacity}
-            </p>
           </div>
         </div>
 
         <div>
-          <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="font-medium text-[#6b5648]">
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="font-medium text-[#6b5847] tabular-nums">
               {memberCount}/{group.capacity} joined
             </span>
-            <span className={`font-bold ${spotsColor}`}>
+            <span className={`font-semibold tabular-nums ${spotsColor}`}>
               {isFull ? "Full" : `${spotsLeft} spots left`}
             </span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[#eadfd3]">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#ede4d9]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#4a3728] to-[#c9a27a] transition-all duration-500"
+              className="h-full rounded-full bg-[#6b5847] transition-all duration-300"
               style={{ width: `${pct}%` }}
             />
           </div>
@@ -133,12 +158,12 @@ const TopRankedCard = ({
             }
             onJoinClick(group);
           }}
-          className={`mt-auto w-full rounded-xl py-2.5 text-sm font-bold transition-all duration-300 disabled:cursor-not-allowed ${
+          className={`mt-auto w-full rounded-xl py-2 text-[13px] font-semibold transition-all duration-150 disabled:cursor-not-allowed ${
             group.isMember
-              ? "border-2 border-[#4a3728] bg-white text-[#4a3728] hover:bg-[#4a3728] hover:text-white"
+              ? "border border-[#4a3728]/30 bg-[#faf6f0] text-[#4a3728] hover:border-[#4a3728] hover:bg-[#4a3728] hover:text-white"
               : isFull
-                ? "bg-gray-200 text-gray-400"
-                : "bg-[#4a3728] text-white hover:bg-[#3a281c] active:scale-[0.98]"
+                ? "bg-gray-100 text-gray-400"
+                : "bg-[#4a3728] text-white shadow-xs hover:bg-[#3a2a1e] hover:shadow-sm active:scale-[0.99]"
           }`}
         >
           {group.isMember ? "Open Group" : isFull ? "Full" : "Join Group"}
@@ -217,7 +242,7 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
   const [isEnriched, setIsEnriched] = useState(false);
   const isEnriching = apiGroups.length > 0 && !isEnriched;
 
-  const INITIAL_CARDS = 3;
+  const INITIAL_CARDS = 4;
   const [showAll, setShowAll] = useState(false);
   const dispatch = useAppDispatch();
   const joinLoading = useAppSelector(selectJoinLoading);
@@ -333,12 +358,11 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
   return (
     <section className="w-full">
       <SectionHeader
-        icon={<Trophy size={22} />}
         title="Top Ranked Groups"
         subtitle="Join the most active and successful study communities"
       />
 
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 justify-items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 justify-items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {displayedGroups.map(group => (
           <div key={group.id} className="h-full">
             <TopRankedCard group={group} onJoinClick={handleJoinClick} />

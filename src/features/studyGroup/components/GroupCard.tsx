@@ -140,45 +140,49 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
   const cameraOn = group.cameraRequired ?? group.cameraOn;
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden rounded-xl bg-white shadow-md transition-shadow duration-300 hover:shadow-lg">
-      {/* Gradient header */}
-      <div className="bg-gradient-to-br from-[#4a3728] to-[#8b6f47] px-4 py-3">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="line-clamp-1 text-base font-bold text-white">{group.title}</h3>
-          <div className="flex shrink-0 gap-1.5">
+    <div className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_10px_-4px_rgba(74,55,40,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#cbb8a4] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.14)]">
+      {/* Compact Header */}
+      <div className="border-b border-[#efe7dc] bg-[#faf6f0]/80 px-3 py-2">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="line-clamp-1 text-[15px] font-bold tracking-tight text-[#3a2a1e]">
+            {group.title}
+          </h3>
+          <div className="flex shrink-0 gap-1">
             <div
               title={group.visibility === 'public' ? 'Public group' : 'Private group'}
-              className="rounded-md bg-white/15 p-1"
+              className="rounded-lg border border-[#e6ddd3] bg-white p-1 text-[#6b5847]"
             >
               {group.visibility === 'public' ? (
-                <Eye className="h-3.5 w-3.5 text-white" />
+                <Eye className="h-3 w-3" />
               ) : (
-                <EyeOff className="h-3.5 w-3.5 text-white" />
+                <EyeOff className="h-3 w-3" />
               )}
             </div>
             <div
               title={cameraOn ? 'Camera required' : 'Camera optional'}
-              className="rounded-md bg-white/15 p-1"
+              className="rounded-lg border border-[#e6ddd3] bg-white p-1 text-[#6b5847]"
             >
               {cameraOn ? (
-                <Camera className="h-3.5 w-3.5 text-white" />
+                <Camera className="h-3 w-3" />
               ) : (
-                <CameraOff className="h-3.5 w-3.5 text-white" />
+                <CameraOff className="h-3 w-3" />
               )}
             </div>
           </div>
         </div>
-        <span className="mt-1 inline-block rounded-full bg-[#f3e6d8] px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
+        <span className="mt-1 inline-block rounded-full border border-[#8b7355]/20 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#6b5847]">
           {group.category}
         </span>
       </div>
 
       {/* Body */}
-      <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-3">
-        <p className="line-clamp-2 min-h-[2.25rem] text-[13px] leading-snug text-[#6b5648]">{group.description}</p>
+      <div className="flex flex-1 flex-col gap-2 px-3 pb-3 pt-2.5">
+        <p className="line-clamp-2 min-h-[2rem] text-xs leading-snug text-[#6b5847]">
+          {group.description}
+        </p>
 
-        {/* Avatars + members popup (CHANGED) */}
-        <div className="flex flex-wrap items-center gap-x-3">
+        {/* Avatars + members popup */}
+        <div className="flex flex-wrap items-center gap-x-2.5">
           <MembersButton
             groupName={group.title}
             members={previewMembers}
@@ -188,45 +192,56 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
             fetchMembers={() => StudyGroupService.getGroupMembers(group.groupId)}
             resolveProfile={(id) => resolveProfile(id, getUserInfo)}
           />
-          {!isApiGroup && <p className="text-xs text-gray-500">by {group.leader}</p>}
+          {!isApiGroup && <p className="text-[11px] text-[#745f4e]">by {group.leader}</p>}
         </div>
 
-        {/* Stats */}
+        {/* Compact Stats */}
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-lg bg-[#faf5ef] px-2.5 py-2">
-            <div className="mb-0.5 flex items-center gap-1">
-              <Clock className="h-3 w-3 text-[#8b6f47]" />
-              <span className="text-[11px] text-[#6b5648]">Goal</span>
-            </div>
-            <p className="text-lg font-bold leading-tight text-[#3a281c]">{group.goalHours}h</p>
-          </div>
-          <div className="rounded-lg bg-[#faf5ef] px-2.5 py-2">
-            <div className="mb-0.5 flex items-center gap-1">
-              <TrendingUp className="h-3 w-3 text-[#8b6f47]" />
-              <span className="text-[11px] text-[#6b5648]">Attendance</span>
-            </div>
-            {group.attendanceRequired ? (
-              <p className="text-lg font-bold leading-tight text-[#3a281c]">
-                {group.minAttendancePercent ?? group.attendanceAvg ?? 0}%
+          <div className="flex items-center gap-2 rounded-xl border border-[#efe7dc] bg-[#faf6f0]/90 px-2.5 py-2">
+            <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-[#8b7355]/10 text-[#6b5847]">
+              <Clock className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold leading-none text-[#3a2a1e] tabular-nums">
+                {group.goalHours}h
               </p>
-            ) : (
-              <p className="pt-0.5 text-sm text-[#8a7667]">Not required</p>
-            )}
+              <p className="mt-0.5 truncate text-[11px] font-medium text-[#745f4e]">Goal</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 rounded-xl border border-[#efe7dc] bg-[#faf6f0]/90 px-2.5 py-2">
+            <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-[#8b7355]/10 text-[#6b5847]">
+              <TrendingUp className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0">
+              {group.attendanceRequired ? (
+                <p className="text-sm font-bold leading-none text-[#3a2a1e] tabular-nums">
+                  {group.minAttendancePercent ?? group.attendanceAvg ?? 0}%
+                </p>
+              ) : (
+                <p className="truncate text-xs font-semibold leading-none text-[#745f4e]">
+                  Optional
+                </p>
+              )}
+              <p className="mt-0.5 truncate text-[11px] font-medium text-[#745f4e]">Attendance</p>
+            </div>
           </div>
         </div>
 
         {/* Capacity Bar */}
         <div>
           <div className="mb-1 flex items-center justify-between text-[11px]">
-            <span className="font-medium text-[#6b5648]">{memberCount}/{group.capacity} joined</span>
-            <span className={`font-bold ${spotsColor}`}>{isFull ? 'Full' : `${spotsLeft} spots left`}</span>
+            <span className="font-medium text-[#6b5847] tabular-nums">
+              {memberCount}/{group.capacity} joined
+            </span>
+            <span className={`font-semibold tabular-nums ${spotsColor}`}>
+              {isFull ? 'Full' : `${spotsLeft} spots left`}
+            </span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#eadfd3]">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#ede4d9]">
             <div
-              className={`h-full rounded-full transition-all duration-500 ${isFilling
-                ? 'bg-gradient-to-r from-[#d4a574] to-[#8b6f47]'
-                : 'bg-gradient-to-r from-[#4a3728] to-[#c9a27a]'
-                }`}
+              className={`h-full rounded-full transition-all duration-300 ${
+                isFilling ? 'bg-[#8b6f47]' : 'bg-[#6b5847]'
+              }`}
               style={{ width: `${Math.min((memberCount / group.capacity) * 100, 100)}%` }}
             />
           </div>
@@ -235,12 +250,13 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
         <button
           onClick={handleJoinClick}
           disabled={(isFull && !isMember) || isThisGroupJoining}
-          className={`mt-auto w-full rounded-lg py-2 text-sm font-bold transition-all duration-300 disabled:cursor-not-allowed ${isFull && !isMember
-            ? 'bg-gray-200 text-gray-400'
-            : isMember
-              ? 'border-2 border-[#4a3728] bg-white text-[#4a3728] hover:bg-[#4a3728] hover:text-white'
-              : 'bg-[#4a3728] text-white hover:bg-[#3a281c] active:scale-[0.98] disabled:opacity-60'
-            }`}
+          className={`mt-auto w-full rounded-xl py-2 text-[13px] font-semibold transition-all duration-150 disabled:cursor-not-allowed ${
+            isFull && !isMember
+              ? 'bg-gray-100 text-gray-400'
+              : isMember
+                ? 'border border-[#4a3728]/30 bg-[#faf6f0] text-[#4a3728] hover:border-[#4a3728] hover:bg-[#4a3728] hover:text-white'
+                : 'bg-[#4a3728] text-white shadow-xs hover:bg-[#3a2a1e] hover:shadow-sm active:scale-[0.99] disabled:opacity-60'
+          }`}
         >
           {isMember ? 'Open Group' : isFull ? 'Full' : isThisGroupJoining ? 'Joining...' : 'Join Group'}
         </button>

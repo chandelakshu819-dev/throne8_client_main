@@ -3,11 +3,11 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 
 /** One grid for every section on the groups home page. */
 export const GROUP_GRID =
-  "mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
+  "mx-auto grid w-full max-w-7xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
 /** Primary button used inside every group card. */
 export const GROUP_BTN =
-  "w-full rounded-lg py-2.5 text-sm font-semibold shadow-sm transition-colors";
+  "w-full rounded-lg py-2 text-sm font-semibold shadow-sm transition-colors";
 export const GROUP_BTN_PRIMARY = `${GROUP_BTN} bg-[#4a3728] text-white hover:bg-[#3a2a1e]`;
 export const GROUP_BTN_DISABLED = `${GROUP_BTN} cursor-not-allowed bg-gray-200 text-gray-400`;
 
@@ -17,19 +17,19 @@ export const SectionHeader: React.FC<{
   subtitle?: string;
   icon?: React.ReactNode;
 }> = ({ title, subtitle, icon }) => (
-  <div className="mb-6 text-center sm:mb-8">
+  <div className="mb-3.5 text-center sm:mb-4">
     {icon && (
-      <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#4a3728] text-white shadow-md">
+      <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-[#4a3728] text-white shadow-sm">
         {icon}
       </div>
     )}
-    <h2 className="text-2xl font-bold tracking-tight text-[#4a3728] sm:text-3xl lg:text-4xl">
+    <h2 className="text-xl font-bold tracking-tight text-[#4a3728] sm:text-2xl lg:text-[1.75rem]">
       {title}
     </h2>
     {subtitle && (
-      <p className="mt-2 text-sm text-[#6b5847] sm:text-base">{subtitle}</p>
+      <p className="mt-1 text-xs text-[#6b5847] sm:text-sm">{subtitle}</p>
     )}
-    <div className="mx-auto mt-4 h-1 w-12 rounded-full bg-gradient-to-r from-[#4a3728] via-[#8b6f47] to-[#d4a574]" />
+    <div className="mx-auto mt-2.5 h-0.5 w-10 rounded-full bg-gradient-to-r from-[#4a3728] via-[#8b6f47] to-[#d4a574]" />
   </div>
 );
 
@@ -48,18 +48,18 @@ export const ShowMoreButton: React.FC<{
   expanded: boolean;
   onClick: () => void;
 }> = ({ expanded, onClick }) => (
-  <div className="mt-8 flex justify-center">
+  <div className="mt-4 flex justify-center">
     <button
       onClick={onClick}
-      className="flex items-center gap-2 rounded-xl border border-[#d4c4b5] bg-white/70 px-6 py-2.5 text-sm font-semibold text-[#4a3728] shadow-sm transition-colors hover:bg-white"
+      className="flex items-center gap-1.5 rounded-xl border border-[#d4c4b5] bg-white/80 px-5 py-2 text-xs font-semibold text-[#4a3728] shadow-xs transition-colors hover:bg-white sm:text-sm"
     >
       {expanded ? (
         <>
-          Show Less <ChevronUp size={18} />
+          Show Less <ChevronUp size={16} />
         </>
       ) : (
         <>
-          Show More <ChevronDown size={18} />
+          Show More <ChevronDown size={16} />
         </>
       )}
     </button>

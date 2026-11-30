@@ -36,7 +36,7 @@ interface GroupGridProps {
 
 // ─── Selector map ─────────────────────────────────────────────────────────────
 
-const INITIAL_DESKTOP_CARDS = 3;
+const INITIAL_DESKTOP_CARDS = 4;
 const INITIAL_MOBILE_CARDS = 2;
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -108,8 +108,8 @@ const GroupGrid: React.FC<GroupGridProps> = ({ title, subtitle, sectionKey, icon
             </div>
           ))
         ) : (
-          <div className="col-span-full rounded-xl border border-dashed border-[#d4c4b5] bg-white/50 py-12 text-center text-[#6b5847]">
-            <p className="text-base">No groups found.</p>
+          <div className="col-span-full rounded-xl border border-dashed border-[#d4c4b5] bg-white/50 py-7 text-center text-[#6b5847]">
+            <p className="text-sm font-medium">No groups found.</p>
           </div>
         )}
       </div>

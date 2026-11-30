@@ -328,7 +328,7 @@ const ProfileNavbar: React.FC<ProfileNavbarProps> = ({
               </div>
               )}
               <div className="flex-shrink-0">
-                <BrandWordmark href={HOME_PATH} />
+                <BrandWordmark href={isMentorshipRoute ? "/mentorship" : HOME_PATH} />
               </div>
             </div>
 
