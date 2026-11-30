@@ -369,7 +369,7 @@ export default function SessionRoomPage() {
         // query param / route change for existing 1:1 links.
         let normalized: any;
         try {
-          const res = await SessionService.getSessionById(sessionId, 'join');
+          const res = await SessionService.getSessionById(sessionId, 'join', bookingId || undefined);
           normalized = res?.data ?? res;
         } catch (oneOnOneErr: any) {
           const msg = (oneOnOneErr?.message || '').toLowerCase();
@@ -396,6 +396,17 @@ export default function SessionRoomPage() {
             msg.includes('too early') ||
             msg.includes('expired')
           ) {
+            throw oneOnOneErr;
+          }
+          // Sirf "session nahi mila" par group/senior lookup try karo. Baaki real errors
+          // (jaise "not authorized" = galat account se email link khola) ko seedha dikhao,
+          // warna wo "Senior Session not found" me badal jate the.
+          if (msg.includes('not authorized') || msg.includes('forbidden')) {
+            throw new Error(
+              'Ye session is account se link nahi hai. Jis account se booking ki thi usi se login karke link kholein.'
+            );
+          }
+          if (!msg.includes('not found')) {
             throw oneOnOneErr;
           }
           console.warn('[SessionRoom] 1:1 session fetch failed, trying group session:', oneOnOneErr.message);
