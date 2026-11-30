@@ -191,7 +191,7 @@ export default function RateSessionModal({
                 onChange={(e) => setComment(e.target.value)}
                 maxLength={MAX_COMMENT}
                 rows={4}
-                placeholder="Session kaisa raha? Kya achha laga, kya better ho sakta tha..."
+                placeholder="How was the session? What did you like, and what could be better..."
                 className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none resize-none"
                 style={{ border: `1px solid ${COLORS.hairline}`, color: COLORS.ink }}
               />

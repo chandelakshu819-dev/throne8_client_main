@@ -28,7 +28,7 @@ export const AddBirthdayPrompt: React.FC<AddBirthdayPromptProps> = ({
             setSaved(true);
             onSaved?.();
         } catch (err: any) {
-            setError(err.message || 'Kuch gadbad ho gayi, dobara try karo');
+            setError(err.message || 'Something went wrong, please try again');
         } finally {
             setIsSaving(false);
         }
@@ -41,11 +41,11 @@ export const AddBirthdayPrompt: React.FC<AddBirthdayPromptProps> = ({
         >
             <div className="flex-1">
                 <h3 className="font-bold" style={{ color: '#4a3728' }}>
-                    Apni birthday add karo 🎂
+                    Add your birthday 🎂
                 </h3>
                 <p className="text-sm opacity-70" style={{ color: '#4a3728' }}>
-                    Taaki tumhare connections tumhe wish kar sakein, aur tumhe unki birthdays bhi
-                    Catch Up mein dikhengi.
+                    So your connections can wish you, and you will see their birthdays
+                    in Catch Up too.
                 </p>
             </div>
             <div className="flex items-center gap-2">

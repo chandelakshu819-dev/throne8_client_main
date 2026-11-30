@@ -48,26 +48,26 @@ const PLANS: Plan[] = [
     name: "Basic",
     monthly: 999,
     yearly: 799,
-    tagline: "Mentoring shuru karne ke liye",
-    bestFor: "Naye mentors jo abhi apna mentee base bana rahe hain",
+    tagline: "To get started with mentoring",
+    bestFor: "New mentors who are just building their mentee base",
     popular: false,
     icon: Rocket,
     features: [
       {
         title: "Up to 10 sessions/month",
-        desc: "Har mahine maximum 10 one-to-one ya group sessions host kar sakte ho.",
+        desc: "Host up to 10 one-to-one or group sessions every month.",
       },
       {
         title: "Basic analytics",
-        desc: "Total bookings, completed sessions aur average rating ka simple overview.",
+        desc: "A simple overview of total bookings, completed sessions and average rating.",
       },
       {
         title: "Email support",
-        desc: "Support team se email par madad, 48 ghante ke andar reply.",
+        desc: "Get help from the support team by email, with a reply within 48 hours.",
       },
       {
         title: "Profile listing",
-        desc: "Tumhari profile mentor discovery list mein dikhegi.",
+        desc: "Your profile appears in the mentor discovery list.",
       },
     ],
   },
@@ -76,30 +76,30 @@ const PLANS: Plan[] = [
     name: "Pro",
     monthly: 2499,
     yearly: 1999,
-    tagline: "Serious mentors ke liye best value",
-    bestFor: "Active mentors jo regular sessions aur zyada visibility chahte hain",
+    tagline: "Best value for serious mentors",
+    bestFor: "Active mentors who want regular sessions and more visibility",
     popular: true,
     icon: Zap,
     features: [
       {
         title: "Unlimited sessions",
-        desc: "Sessions ki koi monthly limit nahi. Jitne chaho utne host karo.",
+        desc: "No monthly limit on sessions. Host as many as you like.",
       },
       {
         title: "Advanced analytics",
-        desc: "Profile views, conversion, repeat mentees aur earnings trends ke detailed charts.",
+        desc: "Detailed charts for profile views, conversion, repeat mentees and earnings trends.",
       },
       {
         title: "Priority support",
-        desc: "Chat aur email par fast response, 12 ghante ke andar reply.",
+        desc: "Fast response on chat and email, with a reply within 12 hours.",
       },
       {
         title: "Marketing tools",
-        desc: "Shareable profile card, promo graphics aur social media ready assets.",
+        desc: "Shareable profile card, promo graphics and social-media-ready assets.",
       },
       {
         title: "Featured listing",
-        desc: "Discovery page par highlighted placement, zyada mentees tak pahunch.",
+        desc: "Highlighted placement on the discovery page, reaching more mentees.",
       },
     ],
   },
@@ -108,30 +108,30 @@ const PLANS: Plan[] = [
     name: "Enterprise",
     monthly: 4999,
     yearly: 3999,
-    tagline: "Teams aur established mentors ke liye",
-    bestFor: "Bade mentors, academies aur teams jo apna brand scale karna chahte hain",
+    tagline: "For teams and established mentors",
+    bestFor: "Large mentors, academies and teams who want to scale their brand",
     popular: false,
     icon: Building2,
     features: [
       {
         title: "Everything in Pro",
-        desc: "Pro plan ke saare features pehle se included hain.",
+        desc: "All Pro plan features are already included.",
       },
       {
         title: "Custom branding",
-        desc: "Apni profile aur booking page par apna logo aur brand colors lagao.",
+        desc: "Add your own logo and brand colors to your profile and booking page.",
       },
       {
         title: "API access",
-        desc: "Apne tools aur website ko Throne8 se connect karne ke liye API keys.",
+        desc: "API keys to connect your own tools and website with Throne8.",
       },
       {
         title: "Dedicated manager",
-        desc: "Ek personal account manager jo onboarding aur growth mein help kare.",
+        desc: "A personal account manager to help with onboarding and growth.",
       },
       {
         title: "Premium badge",
-        desc: "Profile par special badge jo trust aur authority dikhata hai.",
+        desc: "A special badge on your profile that shows trust and authority.",
       },
     ],
   },
@@ -284,9 +284,9 @@ export default function PlansPage() {
     setSelectedPlanId(plan.id)
     setActivePlan(null)
     setBanner(
-      `${plan.name} plan select ho gaya (${formatINR(
+      `${plan.name} plan selected (${formatINR(
         billing === "monthly" ? plan.monthly : plan.yearly
-      )}/mo, ${billing}). Payment flow jald hi connect hoga.`
+      )}/mo, ${billing}). The payment flow will be connected soon.`
     )
     // TODO: yahan payment / subscription API call add karo
   }
@@ -541,9 +541,9 @@ export default function PlansPage() {
             </div>
 
             <p className="mb-5 max-w-xl text-sm" style={{ color: "#8a7a6a" }}>
-              Grow faster with tools built for serious mentors. Premium abhi live nahi hai,
-              lekin 20 naye features ke saath aa raha hai. Poori list dekhne ke liye card par
-              click karo.
+              Grow faster with tools built for serious mentors. Premium is not live yet,
+              but it is coming with 20 new features. Click the card to see the full
+              list.
             </p>
 
             <ul className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
@@ -612,12 +612,12 @@ export default function PlansPage() {
               style={{ color: "#8a7a6a" }}
             >
               {justToggled && notified
-                ? "Done! Premium launch hote hi aapko notification milega."
+                ? "Done! You will be notified as soon as Premium launches."
                 : justToggled && !notified
-                ? "Notification band kar di gayi hai."
+                ? "Notifications have been turned off."
                 : notified
-                ? "Launch par sabse pehle bataya jayega. Dobara click karke band kar sakte ho."
-                : "Premium launch hone par sabse pehle jaanne ke liye click karein."}
+                ? "You will be the first to know at launch. Click again to turn this off."
+                : "Click to be the first to know when Premium launches."}
             </p>
           </div>
         </div>
@@ -894,8 +894,8 @@ export default function PlansPage() {
                 </span>
               </div>
               <p className="max-w-xl text-sm" style={{ color: "#8a7a6a" }}>
-                Mentors ke liye sabse powerful tier. Monetization, session experience, branding
-                aur automation, sab ek jagah. Pricing launch ke time announce hogi.
+                The most powerful tier for mentors. Monetization, session experience, branding
+                and automation, all in one place. Pricing will be announced at launch.
               </p>
             </div>
 
@@ -935,8 +935,8 @@ export default function PlansPage() {
             >
               <p className="text-center text-xs sm:text-left" style={{ color: "#8a7a6a" }}>
                 {notified
-                  ? "Tum waitlist mein ho. Launch par sabse pehle bataya jayega."
-                  : "Waitlist join karo, launch hote hi sabse pehle access milega."}
+                  ? "You are on the waitlist. You will be the first to know at launch."
+                  : "Join the waitlist to get access first as soon as it launches."}
               </p>
               <div className="flex w-full gap-3 sm:w-auto">
                 <button

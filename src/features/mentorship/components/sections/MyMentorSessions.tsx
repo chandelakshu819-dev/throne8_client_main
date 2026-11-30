@@ -99,11 +99,11 @@ function Toast({ msg, visible }: ToastProps) {
 
 // ─── Reminder Modal ───────────────────────────────────────────────────────────
 function ReminderModal({ sessionName, onClose, onSave }: ReminderModalProps) {
-    const [selected, setSelected] = useState<string>("15 min pehle");
+    const [selected, setSelected] = useState<string>("15 min before");
     const [notif, setNotif] = useState<string>("App Notification");
     const [note, setNote] = useState<string>("");
 
-    const chips: string[] = ["15 min pehle", "30 min pehle", "1 ghanta pehle", "1 din pehle"];
+    const chips: string[] = ["15 min before", "30 min before", "1 hour before", "1 day before"];
 
     return (
         <div
@@ -201,7 +201,7 @@ function ReminderModal({ sessionName, onClose, onSave }: ReminderModalProps) {
                     <input
                         value={note}
                         onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value)}
-                        placeholder="Session ke liye kuch prepare karna hai?"
+                        placeholder="Anything to prepare for the session?"
                         className="w-full rounded-xl px-4 py-2.5 text-sm border outline-none"
                         style={{ background: C.bg, borderColor: C.border, color: C.primary }}
                     />
@@ -385,7 +385,7 @@ function OneOnOneTab({ onReminder, toast }: OneOnOneTabProps) {
         stopRing();
         setLiveSession((prev) => (prev && prev.sessionId === sessionEnded.sessionId ? null : prev));
         loadSessions();
-        toast("Session complete ho gaya. Review dena mat bhoolna!");
+        toast("Session completed. Don't forget to leave a review!");
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sessionEnded]);
 
@@ -403,13 +403,13 @@ function OneOnOneTab({ onReminder, toast }: OneOnOneTabProps) {
         if (reviewTarget) {
             setReviewedIds((prev) => ({ ...prev, [reviewTarget.sessionId]: true }));
         }
-        toast("Review submit ho gayi.");
+        toast("Review submitted.");
     };
 
     if (loading) {
         return (
             <div className="py-16 text-center text-sm" style={{ color: C.muted }}>
-                Sessions load ho rahe hain...
+                Loading sessions...
             </div>
         );
     }
@@ -439,9 +439,9 @@ function OneOnOneTab({ onReminder, toast }: OneOnOneTabProps) {
                             <span className="relative inline-flex rounded-full h-3 w-3" style={{ background: C.success }} />
                         </span>
                         <div>
-                            <div className="text-sm font-bold" style={{ color: C.primary }}>Session live hai</div>
+                            <div className="text-sm font-bold" style={{ color: C.primary }}>Session is live</div>
                             <div className="text-xs" style={{ color: C.muted }}>
-                                {liveSession.title} - mentor aapka wait kar rahe hain
+                                {liveSession.title} - your mentor is waiting for you
                             </div>
                         </div>
                     </div>
@@ -634,7 +634,7 @@ function QueriesTab({ toast }: QueriesTabProps) {
             setQueries((prev) => prev.map((q) => (q.queryId === queryId ? res.data : q)));
             setFollowUpOpenId(null);
             setFollowUpText("");
-            toast("Follow-up bhej diya gaya.");
+            toast("Follow-up sent.");
         } catch (e: any) {
             toast(e?.message || "Unable to submit follow-up. Please try again.");
         } finally {
@@ -650,16 +650,16 @@ function QueriesTab({ toast }: QueriesTabProps) {
     const timeAgo = (dateStr: string) => {
         const diffMs = Date.now() - new Date(dateStr).getTime();
         const hrs = Math.floor(diffMs / 3600000);
-        if (hrs < 1) return "abhi";
-        if (hrs < 24) return `${hrs} ghante pehle`;
+        if (hrs < 1) return "just now";
+        if (hrs < 24) return `${hrs} hours ago`;
         const days = Math.floor(hrs / 24);
-        return `${days} din pehle`;
+        return `${days} days ago`;
     };
 
     if (loading) {
         return (
             <div className="py-16 text-center text-sm" style={{ color: C.muted }}>
-                Queries load ho rahi hain...
+                Loading queries...
             </div>
         );
     }
@@ -677,7 +677,7 @@ function QueriesTab({ toast }: QueriesTabProps) {
             <div className="flex items-center justify-between mb-5">
                 <SectionTitle inline>Aapki Queries</SectionTitle>
                 <button
-                    onClick={() => toast("Query bhejne ke liye mentor profile se Query service select karo.")}
+                    onClick={() => toast("To send a query, select the Query service from the mentor's profile.")}
                     className="px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all hover:opacity-90"
                     style={{ background: C.btn }}
                 >
@@ -738,7 +738,7 @@ function QueriesTab({ toast }: QueriesTabProps) {
                                         style={{ background: "rgba(74,55,40,0.04)", border: `1px solid ${C.border}` }}
                                     >
                                         <p className="text-xs font-semibold mb-1" style={{ color: C.secondary }}>
-                                            Aapka follow-up
+                                            Your follow-up
                                         </p>
                                         <p className="text-sm mb-2" style={{ color: C.primary }}>
                                             {q.followUp.question}
@@ -761,7 +761,7 @@ function QueriesTab({ toast }: QueriesTabProps) {
                                         <textarea
                                             value={followUpText}
                                             onChange={(e) => setFollowUpText(e.target.value)}
-                                            placeholder="Apna follow-up sawaal likho..."
+                                            placeholder="Write your follow-up question..."
                                             rows={2}
                                             className="w-full rounded-xl px-3 py-2 text-sm border outline-none mb-2"
                                             style={{ background: C.bg, borderColor: C.border, color: C.primary }}
@@ -773,7 +773,7 @@ function QueriesTab({ toast }: QueriesTabProps) {
                                                 className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
                                                 style={{ background: C.btn, opacity: submittingFollowUp ? 0.6 : 1 }}
                                             >
-                                                {submittingFollowUp ? "Bhej rahe hain..." : "Bhejo"}
+                                                {submittingFollowUp ? "Sending..." : "Send"}
                                             </button>
                                             <button
                                                 onClick={() => { setFollowUpOpenId(null); setFollowUpText(""); }}
@@ -851,12 +851,12 @@ interface Resource {
 
 function ResourcesTab({ toast }: ResourcesTabProps) {
     const resources: Resource[] = [
-        { type: "PDF", name: "DSA Cheat Sheet - Top 100 Problems", meta: "2.4 MB - Rahul Sharma", btn: "Download", action: "Download ho raha hai..." },
-        { type: "VIDEO", name: "System Design Interview - Complete Guide", meta: "45 min - Priya Gupta", btn: "Play", action: "Video play ho rahi hai..." },
-        { type: "SHEET", name: "6-Month Study Plan - Software Engineering", meta: "180 KB - Amit Verma", btn: "Download", action: "Download ho raha hai..." },
-        { type: "LINK", name: "LeetCode Top 150 Interview Questions List", meta: "External - Rahul Sharma", btn: "Open", action: "Link khul raha hai..." },
-        { type: "NOTES", name: "Resume Writing Tips - ATS Friendly Format", meta: "32 KB - Amit Verma", btn: "Download", action: "Download ho raha hai..." },
-        { type: "RECORDING", name: "Mock Interview Session Recording - March 22", meta: "28 min - Priya Gupta", btn: "Play", action: "Recording play ho rahi hai..." },
+        { type: "PDF", name: "DSA Cheat Sheet - Top 100 Problems", meta: "2.4 MB - Rahul Sharma", btn: "Download", action: "Downloading..." },
+        { type: "VIDEO", name: "System Design Interview - Complete Guide", meta: "45 min - Priya Gupta", btn: "Play", action: "Playing video..." },
+        { type: "SHEET", name: "6-Month Study Plan - Software Engineering", meta: "180 KB - Amit Verma", btn: "Download", action: "Downloading..." },
+        { type: "LINK", name: "LeetCode Top 150 Interview Questions List", meta: "External - Rahul Sharma", btn: "Open", action: "Opening link..." },
+        { type: "NOTES", name: "Resume Writing Tips - ATS Friendly Format", meta: "32 KB - Amit Verma", btn: "Download", action: "Downloading..." },
+        { type: "RECORDING", name: "Mock Interview Session Recording - March 22", meta: "28 min - Priya Gupta", btn: "Play", action: "Playing recording..." },
     ];
 
     return (
@@ -864,7 +864,7 @@ function ResourcesTab({ toast }: ResourcesTabProps) {
             <div className="flex items-center justify-between mb-5">
                 <SectionTitle inline>Shared Resources</SectionTitle>
                 <button
-                    onClick={() => toast("File upload ho raha hai...")}
+                    onClick={() => toast("Uploading file...")}
                     className="px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all hover:opacity-90"
                     style={{ background: C.btn }}
                 >
@@ -935,7 +935,7 @@ function HistoryTab() {
     if (loading) {
         return (
             <div className="py-16 text-center text-sm" style={{ color: C.muted }}>
-                History load ho rahi hai...
+                Loading history...
             </div>
         );
     }
@@ -1162,7 +1162,7 @@ export default function MentorDashboard() {
     const handleSaveReminder = (): void => {
         modal.onSave?.();
         setModal({ open: false, session: "", onSave: null });
-        showToast("Reminder set ho gaya! Aapko samay par notification milegi.");
+        showToast("Reminder set! You will get a notification on time.");
     };
 
     const tabs: Tab[] = [
@@ -1207,7 +1207,7 @@ export default function MentorDashboard() {
                         Mentor Sessions
                     </h1>
                     <p className="text-sm font-light" style={{ color: C.muted }}>
-                        Apne saare mentor sessions ek jagah manage karein - queries, resources, aur history.
+                        Manage all your mentor sessions in one place - queries, resources, and history.
                     </p>
                 </div>
 

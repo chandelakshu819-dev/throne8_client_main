@@ -425,7 +425,7 @@ export default function MentorshipAdminPage() {
                     ? "Open to review payouts"
                     : heldPayoutCount === 0
                       ? "No payouts are pending approval at this time."
-                      : `${heldPayoutCount} payout approval ka intezaar kar rahe hain`}
+                      : `${heldPayoutCount} payout(s) waiting for approval`}
                 </span>
               </span>
             </span>

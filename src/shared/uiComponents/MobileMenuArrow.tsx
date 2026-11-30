@@ -22,10 +22,11 @@ export default function MobileMenuArrow({
       }}
       aria-label={isOpen ? "Close dashboard menu" : "Open dashboard menu"}
       aria-expanded={isOpen}
-      className="md:hidden absolute top-1/2 -right-7 -translate-y-1/2 z-10 w-7 h-14 flex items-center justify-center rounded-r-xl border border-l-0 shadow-md active:scale-95 transition-transform"
+      // Chhota handle, screen ke upar ki taraf (global navbar h-16 ke just neeche), beech me nahi
+      className="md:hidden absolute top-[5.25rem] -right-5 z-10 w-5 h-9 flex items-center justify-center rounded-r-lg border border-l-0 shadow-sm active:scale-95 transition-transform"
       style={{ backgroundColor: "#fff", borderColor: "#ece4db", color: "#4a3728" }}
     >
-      {isOpen ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+      {isOpen ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
     </button>
   );
 }

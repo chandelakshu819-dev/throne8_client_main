@@ -1,6 +1,6 @@
 "use client";
 // src/shared/uiComponents/MobileBottomNavbar.tsx
-import React, { memo, useEffect, useRef, useState } from "react";
+import React, { memo, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HOME_PATH, isFeatureEnabled } from "@/config/launch";
@@ -18,43 +18,36 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
 }: MobileBottomNavbarProps) {
   const pathname = usePathname();
 
-  // Scroll-shrink: page neeche scroll karo (content upar jaye) to bar chhota (sirf icons),
-  // upar scroll karo ya page ke top par pahucho to wapas poora bar.
+  // Scroll-shrink: jab tak user scroll kar raha hai (kisi bhi direction me) bar chhota (sirf icons);
+  // scroll ruke ke IDLE_MS baad bar wapas poora bada.
   const [compact, setCompact] = useState(false);
-  const lastTop = useRef(new WeakMap<object, number>());
 
   useEffect(() => {
-    const DELTA = 6; // itne px se kam hilne par ignore (jitter na ho)
-    const TOP_ZONE = 24; // top ke itne paas hamesha poora bar
+    const IDLE_MS = 180; // itni der scroll na ho to bar wapas bada
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
     const onScroll = (e: Event) => {
       const target = e.target as Document | HTMLElement | null;
       if (!target) return;
 
-      let top = 0;
-      if (target === document || (target as Document).nodeType === 9) {
-        top = window.scrollY || document.documentElement.scrollTop || 0;
-      } else {
+      if (!(target === document || (target as Document).nodeType === 9)) {
         const el = target as HTMLElement;
         // Sirf badi main scroll areas (dashboard <main>): chhote inner lists/sidebar/modals ignore
         if (el.closest?.("aside, [role='dialog'], [data-no-nav-shrink]")) return;
         if (el.clientHeight < window.innerHeight * 0.5) return;
-        top = el.scrollTop;
       }
 
-      const prev = lastTop.current.get(target) ?? 0;
-      const diff = top - prev;
-      if (Math.abs(diff) < DELTA && top > TOP_ZONE) return;
-      lastTop.current.set(target, top);
-
-      if (top <= TOP_ZONE) setCompact(false);
-      else if (diff > 0) setCompact(true);
-      else if (diff < 0) setCompact(false);
+      setCompact(true);
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => setCompact(false), IDLE_MS);
     };
 
     // scroll event bubble nahi hota, isliye capture=true: har scroll container pakda jata hai
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("scroll", onScroll, true);
+      if (idleTimer) clearTimeout(idleTimer);
+    };
   }, []);
 
   // Page badalne par wapas poora bar
@@ -225,16 +218,21 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
   const visibleTabs = tabs.filter((t) => t.enabled);
 
   return (
+    // Floating pill navbar: screen ke edges se chipka nahi, neeche center me.
+    // Scroll karte waqt width + height shrink (sirf icons), scroll rukne par wapas poora.
     <nav
       aria-label="Mobile Bottom Navigation"
       data-compact={compact}
-      className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-[#FAF6F0]/95 backdrop-blur-xl border-t border-[#E5D9CE] shadow-[0_-4px_24px_rgba(74,55,40,0.08)]"
-      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      className="fixed bottom-0 left-0 right-0 z-50 lg:hidden flex justify-center px-3 pointer-events-none"
+      style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.5rem)" }}
     >
       <div
-        className={`flex items-stretch px-1 max-w-md mx-auto transition-[height] duration-300 ease-out motion-reduce:transition-none ${
-          compact ? "h-11" : "h-16"
+        className={`pointer-events-auto flex items-stretch w-full px-1.5 rounded-full bg-[#FAF6F0]/95 backdrop-blur-xl border border-[#E5D9CE] shadow-[0_6px_24px_rgba(74,55,40,0.16)] transition-[height,max-width] duration-300 ease-out motion-reduce:transition-none ${
+          compact ? "h-10" : "h-14"
         }`}
+        style={{
+          maxWidth: compact ? `${visibleTabs.length * 3 + 1}rem` : "24rem",
+        }}
       >
         {visibleTabs.map((tab) => (
           <Link
@@ -245,11 +243,6 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
             aria-label={tab.label}
             className="group relative flex-1 min-w-0 flex flex-col items-center justify-center h-full py-1 text-center select-none transition-transform duration-150 active:scale-95"
           >
-            {/* Top active indicator line */}
-            {tab.isActive && (
-              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-b-full bg-gradient-to-r from-[#c4963a] via-[#4a3728] to-[#c4963a] shadow-sm animate-fadeIn" />
-            )}
-
             {/* Icon with active badge & pill background */}
             <div
               className={`relative flex items-center justify-center rounded-xl transition-all duration-200 ${

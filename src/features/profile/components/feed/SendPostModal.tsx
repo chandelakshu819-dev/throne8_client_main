@@ -182,7 +182,7 @@ const SendPostModal: React.FC<SendPostModalProps> = ({
       }, 1200);
     } catch (err: any) {
       console.error('Failed to send post:', err);
-      alert(err?.message || 'Post send nahi ho paya, dubara try karo.');
+      alert(err?.message || 'Could not send the post, please try again.');
     } finally {
       setIsSending(false);
     }

@@ -139,7 +139,7 @@ export default function UserDashboardMyBookingsPage({ user }: UserDashboardMyBoo
   const [reschedDate, setReschedDate] = useState("");
 
   const handleRefund = async (row: MyBookingRow) => {
-    if (!window.confirm(`Full refund of ₹${row.amount} ke liye confirm karo?`)) return;
+    if (!window.confirm(`Confirm full refund of ₹${row.amount}?`)) return;
     setBusyId(row.bookingId);
     try {
       await SessionService.refundMissedSession(row.sessionId, row.bookingId);
