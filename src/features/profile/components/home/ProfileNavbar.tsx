@@ -330,11 +330,6 @@ const ProfileNavbar: React.FC<ProfileNavbarProps> = ({
               <div className="flex-shrink-0">
                 <BrandWordmark href={HOME_PATH} />
               </div>
-              {showDashboardMenuButton && dashboardMenu.title && (
-                <span className="md:hidden min-w-0 max-w-[30vw] truncate text-sm font-bold text-[#4a3728] pl-2 border-l border-[#E5D9CE]">
-                  {dashboardMenu.title}
-                </span>
-              )}
             </div>
 
             {/* Middle Section: Desktop Navigation */}
