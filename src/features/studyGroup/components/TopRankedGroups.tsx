@@ -11,7 +11,6 @@ import SkeletonLoader from "@/app/loading";
 import { joinGroupThunk, sendJoinRequestThunk } from "@/hooks/studyGroup/features/groups/group.thunks";
 import JoinGroupModal from "@/features/study-group/modals/joinGroupModal";
 import {
-  GROUP_GRID,
   SectionHeader,
   ShowMoreButton,
 } from "./GroupSectionUI";
@@ -62,23 +61,24 @@ const TopRankedCard = ({
     : group.category || "Study group";
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-md transition-shadow duration-300 hover:shadow-xl">{/* Gradient header */}
-      <div className="flex items-center gap-3 bg-gradient-to-br from-[#4a3728] to-[#8b6f47] px-5 pb-4 pt-5">
+    <div className="flex h-full flex-col overflow-hidden rounded-xl bg-white shadow-md transition-shadow duration-300 hover:shadow-lg">
+      {/* Gradient header */}
+      <div className="flex items-center gap-3 bg-gradient-to-br from-[#4a3728] to-[#8b6f47] px-5 py-4">
         {group.imgUrl && !imgFailed ? (
           <img
             src={group.imgUrl}
             alt={group.leader}
             onError={() => setImgFailed(true)}
-            className="h-12 w-12 flex-shrink-0 rounded-full border-2 border-white/80 object-cover"
+            className="h-11 w-11 flex-shrink-0 rounded-full border-2 border-white/80 object-cover"
           />
         ) : (
-          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-bold text-white">
+          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-bold text-white">
             {(group.title || "G").charAt(0).toUpperCase()}
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-xl font-bold text-white">{group.title}</h3>
-          <p className="flex items-center gap-1 text-sm text-[#f3e6d8]">
+          <h3 className="truncate text-lg font-bold text-white">{group.title}</h3>
+          <p className="flex items-center gap-1 text-[13px] text-[#f3e6d8]">
             <Award className="h-3.5 w-3.5 flex-shrink-0" />
             <span className="truncate">{subtitle}</span>
           </p>
@@ -88,19 +88,19 @@ const TopRankedCard = ({
       {/* Body */}
       <div className="flex flex-1 flex-col gap-4 px-5 pb-5 pt-4">
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl bg-[#faf5ef] p-3">
+          <div className="rounded-xl bg-[#faf5ef] px-3 py-2.5">
             <div className="mb-1 flex items-center gap-1.5">
               <TrendingUp className="h-3.5 w-3.5 text-[#8b6f47]" />
               <span className="text-xs text-[#6b5648]">Attendance</span>
             </div>
-            <p className="text-2xl font-bold text-[#3a281c]">{attendance}%</p>
+            <p className="text-xl font-bold leading-tight text-[#3a281c]">{attendance}%</p>
           </div>
-          <div className="rounded-xl bg-[#faf5ef] p-3">
+          <div className="rounded-xl bg-[#faf5ef] px-3 py-2.5">
             <div className="mb-1 flex items-center gap-1.5">
               <Users className="h-3.5 w-3.5 text-[#8b6f47]" />
               <span className="text-xs text-[#6b5648]">Members</span>
             </div>
-            <p className="text-2xl font-bold text-[#3a281c]">
+            <p className="text-xl font-bold leading-tight text-[#3a281c]">
               {memberCount}/{group.capacity}
             </p>
           </div>
@@ -133,7 +133,7 @@ const TopRankedCard = ({
             }
             onJoinClick(group);
           }}
-          className={`mt-auto w-full rounded-xl py-3 text-sm font-bold transition-all duration-300 disabled:cursor-not-allowed ${
+          className={`mt-auto w-full rounded-xl py-2.5 text-sm font-bold transition-all duration-300 disabled:cursor-not-allowed ${
             group.isMember
               ? "border-2 border-[#4a3728] bg-white text-[#4a3728] hover:bg-[#4a3728] hover:text-white"
               : isFull
@@ -338,7 +338,7 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
         subtitle="Join the most active and successful study communities"
       />
 
-      <div className={GROUP_GRID}>
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 justify-items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {displayedGroups.map(group => (
           <div key={group.id} className="h-full">
             <TopRankedCard group={group} onJoinClick={handleJoinClick} />
