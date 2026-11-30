@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useAppDispatch } from "@/store/hooks";
 import CalendarHeader from "@/features/studyGroup/components/CalendarHeader";
 import MonthView from "@/features/studyGroup/components/MonthView";
-import SummaryPanel from "@/features/studyGroup/components/SummaryPanel"; // same folder as MonthView
+import SummaryPanel from "@/features/studyGroup/components/SummaryPanel"; 
 
 const YearView = dynamic(() => import("@/features/studyGroup/components/YearView"), {
   ssr: false,

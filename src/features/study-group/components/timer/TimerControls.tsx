@@ -122,7 +122,7 @@ export default function TimerControls() {
       {/* Todo Button */}
       <button
         onClick={handleTodoRedirect}
-        className="px-3 sm:px-4 py-2 sm:py-2.5 bg-[#e0d8cf]/60 hover:bg-[#e0d8cf]/80 text-[#4a3728] rounded-lg font-bold text-xs sm:text-sm transition-all duration-300 hover:scale-105 shadow-md flex items-center gap-1.5"
+        className="px-3 sm:px-4 py-2 sm:py-2.5 bg-transparent border border-[#d4c4b5] hover:bg-[#e0d8cf]/50 text-[#4a3728] rounded-lg font-bold text-xs sm:text-sm transition-all duration-300 flex items-center gap-1.5"
       >
         <svg
           className="w-3.5 h-3.5 sm:w-4 sm:h-4"
@@ -143,7 +143,7 @@ export default function TimerControls() {
       {/* Start/Pause Button */}
       <button
         onClick={handleStart}
-        className="px-5 sm:px-6 py-2 sm:py-2.5 bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] hover:from-[#6b4e3d] hover:to-[#8b6f47] text-[#f6ede8] rounded-lg font-black text-xs sm:text-sm transition-all duration-300 hover:scale-105 shadow-lg flex items-center gap-2"
+        className="px-7 sm:px-9 py-2.5 sm:py-3 bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] hover:from-[#6b4e3d] hover:to-[#8b6f47] text-[#f6ede8] rounded-xl font-black text-sm sm:text-base transition-all duration-300 hover:scale-105 shadow-lg flex items-center gap-2"
       >
         {isActive ? (
           <>
@@ -184,7 +184,7 @@ export default function TimerControls() {
       {/* Reset Button */}
       <button
         onClick={handleReset}
-        className="px-3 sm:px-4 py-2 sm:py-2.5 bg-[#e0d8cf]/60 hover:bg-[#e0d8cf]/80 text-[#4a3728] rounded-lg font-bold text-xs sm:text-sm transition-all duration-300 hover:scale-105 shadow-md flex items-center gap-1.5"
+        className="px-3 sm:px-4 py-2 sm:py-2.5 bg-transparent border border-[#d4c4b5] hover:bg-[#e0d8cf]/50 text-[#4a3728] rounded-lg font-bold text-xs sm:text-sm transition-all duration-300 flex items-center gap-1.5"
       >
         <svg
           className="w-3.5 h-3.5 sm:w-4 sm:h-4"
