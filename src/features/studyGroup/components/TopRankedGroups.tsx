@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { TrendingUp, Users, Award, Trophy } from "lucide-react";
+import { TrendingUp, Users, Award } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectJoinLoading, selectTopRankedGroups, selectTopRankedGroupsLoading } from "@/hooks/studyGroup/features/groups/groupsSlice";
 import { useGroupData } from "@/features/study-group/hooks/useGroupData";
@@ -345,7 +345,6 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
   return (
     <section className="w-full">
       <SectionHeader
-        icon={<Trophy size={22} />}
         title="Top Ranked Groups"
         subtitle="Join the most active and successful study communities"
       />

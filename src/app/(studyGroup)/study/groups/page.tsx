@@ -7,7 +7,7 @@ import CTA from '@/features/studyGroup/components/CTA';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchPlacementGroupsThunk, fetchPopularGroupsThunk, fetchPublicGroupsThunk, fetchTopRankedGroupsThunk, fetchTrendingGroupsThunk, fetchUniversityGroupsThunk } from '@/hooks/studyGroup/features/groups/group.thunks';
 import GroupGrid from '@/features/studyGroup/components/GroupGrid';
-import { GraduationCap, Globe, Briefcase } from 'lucide-react';
+import { Globe, Briefcase } from 'lucide-react';
 import { useGroupData } from '@/features/study-group/hooks/useGroupData';
 
 
@@ -64,7 +64,6 @@ const Groups: React.FC = () => {
 
         <div className={SECTION}>
           <GroupGrid
-            icon={<GraduationCap size={22} />}
             title="University Groups"
             subtitle="Find friends from your college"
             sectionKey="university"
