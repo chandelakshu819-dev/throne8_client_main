@@ -26,6 +26,48 @@ interface AdminApiResponse<T = any> {
     data: T;
 }
 
+export interface SessionLinkStats {
+    todaySessions: number;
+    linkNotSent: number;
+}
+
+export interface RemindTodayResult {
+    success: boolean;
+    message: string;
+    sent: number;
+    failed: number;
+    skipped: number;
+    total: number;
+}
+
+export interface SessionTemplateText {
+    subject: string;
+    heading: string;
+    message: string;
+}
+
+export interface SessionNotificationSettings {
+    firstReminder: { enabled: boolean; minutesBefore: number };
+    finalReminder: { enabled: boolean; minutesBefore: number };
+    templates: { link: SessionTemplateText; reminder: SessionTemplateText };
+}
+
+function toAdminError(error: unknown, fallback: string): Error {
+    if (axios.isAxiosError(error)) {
+        const apiError = error.response?.data;
+        if (error.response?.status === 403) return new Error('Admin access required.');
+        const details = Array.isArray(apiError?.errors)
+            ? apiError.errors.map((e: any) => e?.message || e?.msg).filter(Boolean).join(', ')
+            : '';
+        if (apiError?.message) return new Error(details ? `${apiError.message}: ${details}` : apiError.message);
+    }
+    return new Error(fallback);
+}
+
+// Email bhejne wali requests normal API calls se zyada time le sakti hain
+const SEND_TIMEOUT_MS = 60_000;
+const BULK_SEND_TIMEOUT_MS = 300_000;
+
 // Mounted as: /api/v1/mentorship + /admin (see routes/index.ts → '/mentorship' → Mentorship/routers/index.ts → '/admin' → admin.routes.ts)
 const BASE = '/mentorship/admin';
 
@@ -208,6 +250,60 @@ class AdminService {
                 if (apiError?.message) throw new Error(apiError.message);
             }
             throw new Error('Failed to fetch approved payments.');
+        }
+    }
+
+    static async sendSessionLink(sessionId: string): Promise<{ success: boolean; message: string; meeting_link: string; link_sent_at: string }> {
+        try {
+            const { data } = await api.post(`${BASE}/sessions/${encodeURIComponent(sessionId)}/send-link`, {}, { timeout: SEND_TIMEOUT_MS });
+            return data;
+        } catch (error) {
+            throw toAdminError(error, 'Failed to send session link.');
+        }
+    }
+
+    static async remindSession(sessionId: string): Promise<{ success: boolean; message: string }> {
+        try {
+            const { data } = await api.post(`${BASE}/sessions/${encodeURIComponent(sessionId)}/remind`, {}, { timeout: SEND_TIMEOUT_MS });
+            return data;
+        } catch (error) {
+            throw toAdminError(error, 'Failed to send reminder.');
+        }
+    }
+
+    static async remindTodaySessions(): Promise<RemindTodayResult> {
+        try {
+            const { data } = await api.post<RemindTodayResult>(`${BASE}/sessions/remind-today`, {}, { timeout: BULK_SEND_TIMEOUT_MS });
+            return data;
+        } catch (error) {
+            throw toAdminError(error, "Failed to send today's reminders.");
+        }
+    }
+
+    static async getSessionLinkStats(): Promise<SessionLinkStats> {
+        try {
+            const { data } = await api.get<AdminApiResponse<SessionLinkStats>>(`${BASE}/sessions/link-stats`);
+            return data.data;
+        } catch (error) {
+            throw toAdminError(error, 'Failed to fetch session link stats.');
+        }
+    }
+
+    static async getNotificationSettings(): Promise<SessionNotificationSettings> {
+        try {
+            const { data } = await api.get<AdminApiResponse<SessionNotificationSettings>>(`${BASE}/notification-settings`);
+            return data.data;
+        } catch (error) {
+            throw toAdminError(error, 'Failed to load notification settings.');
+        }
+    }
+
+    static async updateNotificationSettings(settings: SessionNotificationSettings): Promise<SessionNotificationSettings> {
+        try {
+            const { data } = await api.put<AdminApiResponse<SessionNotificationSettings>>(`${BASE}/notification-settings`, settings);
+            return data.data;
+        } catch (error) {
+            throw toAdminError(error, 'Failed to save notification settings.');
         }
     }
 }

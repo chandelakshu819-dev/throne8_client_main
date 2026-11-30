@@ -12,6 +12,7 @@ import {
   Undo2,
   BadgeCheck,
   ChevronRight,
+  Bell,
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -31,6 +32,7 @@ const ADMIN_MENU_ITEMS = [
   { id: "all-mentors", label: "All Mentors", icon: Users },
   { id: "college-mentors", label: "College Mentors", icon: GraduationCap },
   { id: "sessions", label: "Sessions", icon: CalendarClock },
+  { id: "notifications", label: "Notifications", icon: Bell },
   { id: "all-reviews", label: "All Reviews", icon: Star },
   { id: "reported-reviews", label: "Reported Reviews", icon: Flag },
   { id: "community-reports", label: "Community Reports", icon: MessageSquareWarning },
