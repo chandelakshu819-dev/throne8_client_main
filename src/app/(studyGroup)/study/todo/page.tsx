@@ -5,10 +5,11 @@ import dynamic from "next/dynamic";
 import { useAppDispatch } from "@/store/hooks";
 import CalendarHeader from "@/features/studyGroup/components/CalendarHeader";
 import MonthView from "@/features/studyGroup/components/MonthView";
+import SummaryPanel from "@/features/studyGroup/components/SummaryPanel"; // same folder as MonthView
 
 const YearView = dynamic(() => import("@/features/studyGroup/components/YearView"), {
   ssr: false,
-  loading: () => <div className="h-64 rounded-xl bg-white/70 animate-pulse" />,
+  loading: () => <div className="h-full rounded-xl bg-white/70 animate-pulse" />,
 });
 const TaskDrawer = dynamic(() => import("@/features/studyGroup/components/TaskDrawer"), {
   ssr: false,
@@ -27,7 +28,6 @@ export default function CalendarTodo() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [showDrawer, setShowDrawer] = useState<boolean>(false);
 
-  // Page load pe teeno fetch karo
   useEffect(() => {
     dispatch(fetchAllTasksThunk(undefined));
     dispatch(fetchUpcomingTasksThunk(7));
@@ -46,16 +46,18 @@ export default function CalendarTodo() {
 
   const handleDateClick = useCallback(
     (day: number): void => {
-      const clickedDate = new Date(
-        currentDate.getFullYear(),
-        currentDate.getMonth(),
-        day
+      setSelectedDate(
+        new Date(currentDate.getFullYear(), currentDate.getMonth(), day)
       );
-      setSelectedDate(clickedDate);
       setShowDrawer(true);
     },
     [currentDate]
   );
+
+  const handleAddTask = useCallback((): void => {
+    setSelectedDate(new Date());
+    setShowDrawer(true);
+  }, []);
 
   const handleYearClick = useCallback((year: number): void => {
     setCurrentDate(new Date(year, 0, 1));
@@ -63,25 +65,37 @@ export default function CalendarTodo() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br py-3 sm:py-4 md:py-6">
-      <div className={STUDY_PAGE_WRAP}>
+    // 65px = top nav height. Adjust if yours differs.
+    <div className="h-[calc(100dvh-65px)] overflow-hidden pb-4 pt-2 sm:pt-3">
+      <div className={`${STUDY_PAGE_WRAP} flex h-full min-h-0 flex-col gap-3`}>
         <CalendarHeader
           currentDate={currentDate}
           view={view}
           setView={setView}
           changeMonth={changeMonth}
           setCurrentDate={setCurrentDate}
+          onAddTask={handleAddTask}
         />
 
-        {view === "month" ? (
-          <MonthView
-            currentDate={currentDate}
-            onDateClick={handleDateClick}
-            selectedDate={selectedDate}
-          />
-        ) : (
-          <YearView onYearClick={handleYearClick} />
-        )}
+        <div className="min-h-0 flex-1">
+          {view === "month" ? (
+            <div className="grid h-full min-h-0 grid-rows-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
+              <MonthView
+                currentDate={currentDate}
+                onDateClick={handleDateClick}
+                selectedDate={selectedDate}
+              />
+              {/* Right column: stretches to full height */}
+              <div className="hidden min-h-0 self-stretch xl:flex xl:flex-col">
+                <SummaryPanel />
+              </div>
+            </div>
+          ) : (
+            <div className="h-full overflow-y-auto">
+              <YearView onYearClick={handleYearClick} />
+            </div>
+          )}
+        </div>
 
         <TaskDrawer
           selectedDate={selectedDate}
