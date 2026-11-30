@@ -30,23 +30,6 @@ import MentorService from "@/lib/api/mentorship.service";
 import FindMentorModal from "@/features/mentorship/components/sections/FindMentorModal";
 import { parseRoleCompany } from "@/shared/utils/mentorFormat";
 
-/**
- * Classifies a mentor as "college" or "industry".
- * NOTE: the field name is not confirmed. It checks the most common ones.
- * If your API uses a different field, add it to the list below.
- * Anything that does not look like a college mentor is counted as industry.
- */
-function getMentorKind(m: any): "college" | "industry" {
-    const raw = String(
-        m?.mentorType ?? m?.type ?? m?.category ?? m?.mentorCategory ?? m?.mentorKind ?? ""
-    ).toLowerCase();
-
-    if (raw.includes("college") || raw.includes("student") || raw.includes("campus")) {
-        return "college";
-    }
-    return "industry";
-}
-
 export default function ThroneUltraPremium() {
     const [compareList, setCompareList] = useState<number[]>([]);
     const [activeTimezone] = useState("IST (UTC+5:30)");
@@ -66,10 +49,14 @@ export default function ThroneUltraPremium() {
     // Mentor Data for the landing page mentor
     const [pageMentorData, setPageMentorData] = useState<any>(null);
 
-    // Single mentors fetch: used by both the Find Mentor modal and the Our Impact stats
+    // Industry mentors (Mentor collection): used by the Find Mentor modal and Our Impact stats
     const [mentorsRaw, setMentorsRaw] = useState<any[]>([]);
     const [mentorsTotal, setMentorsTotal] = useState(0);
     const [mentorsLoading, setMentorsLoading] = useState(true);
+
+    // College mentors (SeniorMentorApplication): only the total count is needed here
+    const [collegeTotal, setCollegeTotal] = useState(0);
+    const [collegeLoading, setCollegeLoading] = useState(true);
 
     const { profileImageUrl, loadProfile } = useProfile();
     const { user, isAuthenticated, isLoading: authLoading } = useAuth();
@@ -104,6 +91,7 @@ export default function ThroneUltraPremium() {
         }
     }, [user]);
 
+    // Industry mentors (single fetch shared by the modal and the stats)
     useEffect(() => {
         let active = true;
         MentorService.getAllMentors({ page: 1, limit: 50 })
@@ -128,6 +116,25 @@ export default function ThroneUltraPremium() {
                 setMentorsTotal(0);
             })
             .finally(() => active && setMentorsLoading(false));
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    // College mentors: limit 1 is enough because only meta.total is used
+    useEffect(() => {
+        let active = true;
+        MentorService.getPublicSeniorMentors({ page: 1, limit: 1 })
+            .then((res) => {
+                if (!active) return;
+                const total = Number(res?.meta?.total ?? res?.data?.length ?? 0);
+                setCollegeTotal(Number.isFinite(total) && total > 0 ? total : 0);
+            })
+            .catch(() => {
+                if (!active) return;
+                setCollegeTotal(0);
+            })
+            .finally(() => active && setCollegeLoading(false));
         return () => {
             active = false;
         };
@@ -221,6 +228,9 @@ export default function ThroneUltraPremium() {
         [mentorsRaw]
     );
 
+    // Stats are shown only after BOTH mentor fetches are done
+    const statsLoading = mentorsLoading || collegeLoading;
+
     // Real numbers for Our Impact (and CTASection, which still uses sessions/domains)
     const impactStats = useMemo(() => {
         const sessions = mentorsRaw.reduce(
@@ -236,18 +246,18 @@ export default function ThroneUltraPremium() {
             if (Array.isArray(m.domains)) m.domains.forEach((d: string) => d && domainSet.add(d));
         });
 
-        // College vs industry split (counted from the fetched mentors)
-        const collegeMentors = mentorsRaw.filter((m) => getMentorKind(m) === "college").length;
-        const industryMentors = mentorsRaw.length - collegeMentors;
+        const industryMentors = mentorsTotal;
+        const collegeMentors = collegeTotal;
 
         return {
-            mentors: mentorsTotal,
+            // Total active mentors = industry + college
+            mentors: industryMentors + collegeMentors,
             sessions,
             domains: domainSet.size,
             collegeMentors,
             industryMentors,
         };
-    }, [mentorsRaw, mentorsTotal]);
+    }, [mentorsRaw, mentorsTotal, collegeTotal]);
 
     const pageMentorName = pageMentorData
         ? `${pageMentorData.user?.firstName ?? ""} ${pageMentorData.user?.lastName ?? ""}`.trim()
@@ -285,7 +295,7 @@ export default function ThroneUltraPremium() {
                     userId={user?.userId}
                     isLoading={authLoading}
                     isLoggedIn={isAuthenticated}
-                    mentorCount={mentorsLoading ? undefined : impactStats.mentors}
+                    mentorCount={statsLoading ? undefined : impactStats.mentors}
                 />
             </main>
 
@@ -346,13 +356,13 @@ export default function ThroneUltraPremium() {
             />
 
             {/* Our Impact (real numbers) */}
-            <OurImpactSection stats={mentorsLoading ? undefined : impactStats} />
+            <OurImpactSection stats={statsLoading ? undefined : impactStats} />
 
             {/* Unstoppable Advantage */}
             <UnstoppableAdvantageSection />
 
             {/* CTA Section */}
-            <CTASection stats={mentorsLoading ? undefined : impactStats} />
+            <CTASection stats={statsLoading ? undefined : impactStats} />
 
             {/* FAQs */}
             <FAQSection openFaq={openFaq} setOpenFaq={setOpenFaq} />
