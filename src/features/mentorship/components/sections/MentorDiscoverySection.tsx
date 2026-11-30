@@ -792,14 +792,6 @@ export default function MentorDiscoverySection({ toggleCompare, compareList }: M
                                         <p className="text-xs text-[#8b7355] mt-0.5">Learn from experienced industry professionals.</p>
                                     </div>
                                 </div>
-                                {industryStatus === "success" && (
-                                    <span className="text-sm font-bold text-[#2d2015] whitespace-nowrap">
-                                        {filteredIndustryMentors.length} Found
-                                        {hasActiveFilters && (
-                                            <span className="font-medium text-[#8b7355]"> (of {industryMentors.length})</span>
-                                        )}
-                                    </span>
-                                )}
                             </div>
                             {renderSectionLoadState(
                                 industryStatus,

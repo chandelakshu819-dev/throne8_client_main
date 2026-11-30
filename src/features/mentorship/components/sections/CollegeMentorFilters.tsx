@@ -729,10 +729,11 @@ export function MentorTopBar({
     const { values } = f;
 
     // Short labels on purpose: all 3 tabs must always fit in one row on any phone.
-    const tabs: { value: MentorType; label: string; count: number }[] = [
-        { value: "all", label: "All", count: f.filteredIndustry.length + f.filteredCollege.length },
-        { value: "industry", label: "Industry", count: f.filteredIndustry.length },
-        { value: "college", label: "College", count: f.filteredCollege.length },
+    // No count badges on the tabs.
+    const tabs: { value: MentorType; label: string }[] = [
+        { value: "all", label: "All" },
+        { value: "industry", label: "Industry" },
+        { value: "college", label: "College" },
     ];
 
     return (
@@ -795,22 +796,15 @@ export function MentorTopBar({
                             type="button"
                             role="tab"
                             aria-selected={active}
-                            aria-label={`${t.label}, ${t.count} mentors`}
+                            aria-label={t.label}
                             onClick={() => f.setType(t.value)}
-                            className={`min-w-0 flex items-center justify-center gap-1.5 px-1.5 py-2 rounded-full text-[13px] font-bold whitespace-nowrap transition-all ${FOCUS_RING} ${
+                            className={`min-w-0 flex items-center justify-center px-1.5 py-2 rounded-full text-[13px] font-bold whitespace-nowrap transition-all ${FOCUS_RING} ${
                                 active
                                     ? "bg-[#4a3728] text-white shadow"
                                     : "text-[#6b5643] hover:bg-[#f8f4ef]"
                             }`}
                         >
                             <span className="truncate">{t.label}</span>
-                            <span
-                                className={`shrink-0 text-[11px] font-black min-w-[20px] text-center px-1.5 py-0.5 rounded-full ${
-                                    active ? "bg-white/20 text-white" : "bg-[#f5ede5] text-[#8b7355]"
-                                }`}
-                            >
-                                {t.count}
-                            </span>
                         </button>
                     );
                 })}
@@ -1364,13 +1358,14 @@ export function ActiveFilterChips({ f }: { f: MentorFiltersApi }) {
 }
 
 /* ─────────────────────────────────────────────────────────────
- * UI: College section result count + sort + grid/list toggle
+ * UI: College section sort + grid/list toggle
+ * (result count text removed; props kept so the parent does not break)
  * ───────────────────────────────────────────────────────────── */
 
 interface CollegeResultsBarProps {
-    resultCount: number;
-    totalCount: number;
-    filtersActive: boolean;
+    resultCount?: number;
+    totalCount?: number;
+    filtersActive?: boolean;
     sort: CollegeSort;
     onSortChange: (sort: CollegeSort) => void;
     view: CollegeView;
@@ -1378,21 +1373,13 @@ interface CollegeResultsBarProps {
 }
 
 export function CollegeResultsBar({
-    resultCount,
-    totalCount,
-    filtersActive,
     sort,
     onSortChange,
     view,
     onViewChange,
 }: CollegeResultsBarProps) {
     return (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-bold text-[#2d2015]">
-                {resultCount} mentor{resultCount === 1 ? "" : "s"} found
-                {filtersActive && <span className="font-medium text-[#8b7355]"> (of {totalCount})</span>}
-            </p>
-
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
             <div className="flex items-center gap-2">
                 <div className="relative">
                     <select
