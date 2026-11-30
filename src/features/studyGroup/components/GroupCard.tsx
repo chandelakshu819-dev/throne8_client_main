@@ -140,15 +140,15 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
   const cameraOn = group.cameraRequired ?? group.cameraOn;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-md transition-shadow duration-300 hover:shadow-xl">
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-xl bg-white shadow-md transition-shadow duration-300 hover:shadow-lg">
       {/* Gradient header */}
-      <div className="bg-gradient-to-br from-[#4a3728] to-[#8b6f47] px-5 pb-4 pt-5">
+      <div className="bg-gradient-to-br from-[#4a3728] to-[#8b6f47] px-4 py-3">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="line-clamp-1 text-xl font-bold text-white">{group.title}</h3>
+          <h3 className="line-clamp-1 text-base font-bold text-white">{group.title}</h3>
           <div className="flex shrink-0 gap-1.5">
             <div
               title={group.visibility === 'public' ? 'Public group' : 'Private group'}
-              className="rounded-lg bg-white/15 p-1.5"
+              className="rounded-md bg-white/15 p-1"
             >
               {group.visibility === 'public' ? (
                 <Eye className="h-3.5 w-3.5 text-white" />
@@ -158,7 +158,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
             </div>
             <div
               title={cameraOn ? 'Camera required' : 'Camera optional'}
-              className="rounded-lg bg-white/15 p-1.5"
+              className="rounded-md bg-white/15 p-1"
             >
               {cameraOn ? (
                 <Camera className="h-3.5 w-3.5 text-white" />
@@ -168,14 +168,14 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
             </div>
           </div>
         </div>
-        <span className="mt-2 inline-block rounded-full bg-[#f3e6d8] px-3 py-1 text-xs font-semibold text-[#4a3728]">
+        <span className="mt-1 inline-block rounded-full bg-[#f3e6d8] px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
           {group.category}
         </span>
       </div>
 
       {/* Body */}
-      <div className="flex flex-1 flex-col gap-4 px-5 pb-5 pt-4">
-        <p className="line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-[#6b5648]">{group.description}</p>
+      <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-3">
+        <p className="line-clamp-2 min-h-[2.25rem] text-[13px] leading-snug text-[#6b5648]">{group.description}</p>
 
         {/* Avatars + members popup (CHANGED) */}
         <div className="flex flex-wrap items-center gap-x-3">
@@ -192,36 +192,36 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl bg-[#faf5ef] p-3">
-            <div className="mb-1 flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-[#8b6f47]" />
-              <span className="text-xs text-[#6b5648]">Goal</span>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-lg bg-[#faf5ef] px-2.5 py-2">
+            <div className="mb-0.5 flex items-center gap-1">
+              <Clock className="h-3 w-3 text-[#8b6f47]" />
+              <span className="text-[11px] text-[#6b5648]">Goal</span>
             </div>
-            <p className="text-2xl font-bold text-[#3a281c]">{group.goalHours}h</p>
+            <p className="text-lg font-bold leading-tight text-[#3a281c]">{group.goalHours}h</p>
           </div>
-          <div className="rounded-xl bg-[#faf5ef] p-3">
-            <div className="mb-1 flex items-center gap-1.5">
-              <TrendingUp className="h-3.5 w-3.5 text-[#8b6f47]" />
-              <span className="text-xs text-[#6b5648]">Attendance</span>
+          <div className="rounded-lg bg-[#faf5ef] px-2.5 py-2">
+            <div className="mb-0.5 flex items-center gap-1">
+              <TrendingUp className="h-3 w-3 text-[#8b6f47]" />
+              <span className="text-[11px] text-[#6b5648]">Attendance</span>
             </div>
             {group.attendanceRequired ? (
-              <p className="text-2xl font-bold text-[#3a281c]">
+              <p className="text-lg font-bold leading-tight text-[#3a281c]">
                 {group.minAttendancePercent ?? group.attendanceAvg ?? 0}%
               </p>
             ) : (
-              <p className="pt-1.5 text-sm text-[#8a7667]">Not required</p>
+              <p className="pt-0.5 text-sm text-[#8a7667]">Not required</p>
             )}
           </div>
         </div>
 
         {/* Capacity Bar */}
         <div>
-          <div className="mb-1.5 flex items-center justify-between text-xs">
+          <div className="mb-1 flex items-center justify-between text-[11px]">
             <span className="font-medium text-[#6b5648]">{memberCount}/{group.capacity} joined</span>
             <span className={`font-bold ${spotsColor}`}>{isFull ? 'Full' : `${spotsLeft} spots left`}</span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[#eadfd3]">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#eadfd3]">
             <div
               className={`h-full rounded-full transition-all duration-500 ${isFilling
                 ? 'bg-gradient-to-r from-[#d4a574] to-[#8b6f47]'
@@ -235,7 +235,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
         <button
           onClick={handleJoinClick}
           disabled={(isFull && !isMember) || isThisGroupJoining}
-          className={`mt-auto w-full rounded-xl py-3 text-sm font-bold transition-all duration-300 disabled:cursor-not-allowed ${isFull && !isMember
+          className={`mt-auto w-full rounded-lg py-2 text-sm font-bold transition-all duration-300 disabled:cursor-not-allowed ${isFull && !isMember
             ? 'bg-gray-200 text-gray-400'
             : isMember
               ? 'border-2 border-[#4a3728] bg-white text-[#4a3728] hover:bg-[#4a3728] hover:text-white'
