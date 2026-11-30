@@ -1,6 +1,6 @@
 "use client";
 // src/shared/uiComponents/MobileBottomNavbar.tsx
-import React, { memo } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HOME_PATH, isFeatureEnabled } from "@/config/launch";
@@ -17,6 +17,50 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
   userRole,
 }: MobileBottomNavbarProps) {
   const pathname = usePathname();
+
+  // Scroll-shrink: page neeche scroll karo (content upar jaye) to bar chhota (sirf icons),
+  // upar scroll karo ya page ke top par pahucho to wapas poora bar.
+  const [compact, setCompact] = useState(false);
+  const lastTop = useRef(new WeakMap<object, number>());
+
+  useEffect(() => {
+    const DELTA = 6; // itne px se kam hilne par ignore (jitter na ho)
+    const TOP_ZONE = 24; // top ke itne paas hamesha poora bar
+
+    const onScroll = (e: Event) => {
+      const target = e.target as Document | HTMLElement | null;
+      if (!target) return;
+
+      let top = 0;
+      if (target === document || (target as Document).nodeType === 9) {
+        top = window.scrollY || document.documentElement.scrollTop || 0;
+      } else {
+        const el = target as HTMLElement;
+        // Sirf badi main scroll areas (dashboard <main>): chhote inner lists/sidebar/modals ignore
+        if (el.closest?.("aside, [role='dialog'], [data-no-nav-shrink]")) return;
+        if (el.clientHeight < window.innerHeight * 0.5) return;
+        top = el.scrollTop;
+      }
+
+      const prev = lastTop.current.get(target) ?? 0;
+      const diff = top - prev;
+      if (Math.abs(diff) < DELTA && top > TOP_ZONE) return;
+      lastTop.current.set(target, top);
+
+      if (top <= TOP_ZONE) setCompact(false);
+      else if (diff > 0) setCompact(true);
+      else if (diff < 0) setCompact(false);
+    };
+
+    // scroll event bubble nahi hota, isliye capture=true: har scroll container pakda jata hai
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, true);
+  }, []);
+
+  // Page badalne par wapas poora bar
+  useEffect(() => {
+    setCompact(false);
+  }, [pathname]);
 
   // Mentorship route: admin vs normal user
   const mentorshipHref =
@@ -183,10 +227,15 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
+      data-compact={compact}
       className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-[#FAF6F0]/95 backdrop-blur-xl border-t border-[#E5D9CE] shadow-[0_-4px_24px_rgba(74,55,40,0.08)]"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
-      <div className="flex items-stretch h-16 px-1 max-w-md mx-auto">
+      <div
+        className={`flex items-stretch px-1 max-w-md mx-auto transition-[height] duration-300 ease-out motion-reduce:transition-none ${
+          compact ? "h-11" : "h-16"
+        }`}
+      >
         {visibleTabs.map((tab) => (
           <Link
             key={tab.id}
@@ -203,7 +252,9 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
 
             {/* Icon with active badge & pill background */}
             <div
-              className={`relative flex items-center justify-center p-1.5 rounded-xl transition-all duration-200 ${
+              className={`relative flex items-center justify-center rounded-xl transition-all duration-200 ${
+                compact ? "p-1" : "p-1.5"
+              } ${
                 tab.isActive
                   ? "bg-[#4a3728] text-[#FAF6F0] shadow-sm scale-105"
                   : "text-[#4a3728]/70 hover:text-[#4a3728] hover:bg-[#EFE3D8]/60"
@@ -219,7 +270,9 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
 
             {/* Tab Label */}
             <span
-              className={`text-[10px] tracking-tight mt-0.5 leading-none transition-colors duration-200 whitespace-nowrap ${
+              className={`text-[10px] tracking-tight leading-none whitespace-nowrap overflow-hidden transition-all duration-300 ${
+                compact ? "max-h-0 opacity-0 mt-0" : "max-h-4 opacity-100 mt-0.5"
+              } ${
                 tab.isActive
                   ? "font-bold text-[#4a3728]"
                   : "font-medium text-[#7a6a5a] group-hover:text-[#4a3728]"

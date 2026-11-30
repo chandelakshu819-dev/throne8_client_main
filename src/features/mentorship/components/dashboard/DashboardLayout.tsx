@@ -8,6 +8,8 @@ import { MessageCircle, Wrench, GraduationCap, Dumbbell, CheckSquare, Menu } fro
 
 import Sidebar from "./Sidebar";
 import DashboardOverviewPage from "./DashboardOverviewPage";
+import { useRegisterDashboardMenu } from "@/shared/uiComponents/dashboardMenuStore";
+import MobileMenuArrow from "@/shared/uiComponents/MobileMenuArrow";
 import MentorService from "@/lib/api/mentorship.service";
 import {
   syncProfilePhotoToAllRoles,
@@ -598,25 +600,18 @@ export default function MentorDashboard(
   const unreadCount = safeNotifications.filter((n) => !n.isRead).length;
   const pageTitle = PAGE_TITLES[activePage] || "Dashboard";
 
+  // Global navbar ka hamburger ab isi dashboard menu ko open/close karta hai
+  useRegisterDashboardMenu({
+    title: pageTitle,
+    hasUnread: unreadCount > 0,
+    open: isMobileMenuOpen,
+    setOpen: setIsMobileMenuOpen,
+  });
+
   return (
     <div className="flex flex-col h-[100dvh] bg-[#f6ede8]">
       {/* Global navbar ke liye spacer */}
       <div className="h-16 shrink-0" aria-hidden="true" />
-
-      {/* Mobile sub-bar: sirf menu button + current page naam (branding global navbar me hai, dobara nahi) */}
-      <div className="md:hidden flex items-center gap-2 px-3 h-12 shrink-0 bg-[#fbf7f3] border-b border-[#e0d8cf]">
-        <button
-          onClick={() => setIsMobileMenuOpen(true)}
-          className="relative p-2 text-[#4a3728] hover:bg-[#f3ece4] rounded-lg transition-colors"
-          aria-label="Open dashboard menu"
-        >
-          <Menu className="w-5 h-5" />
-          {unreadCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#b91c1c]" />
-          )}
-        </button>
-        <span className="text-sm font-bold text-[#4a3728] truncate">{pageTitle}</span>
-      </div>
 
       <div className="flex flex-1 min-h-0 relative">
         {/* Mobile Menu Overlay */}
@@ -650,6 +645,10 @@ export default function MentorDashboard(
             // Mobile drawer me hamesha expanded; collapse sirf desktop pe
             isCollapsed={isSidebarCollapsed && !isMobileMenuOpen}
             onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+          />
+          <MobileMenuArrow
+            isOpen={isMobileMenuOpen}
+            onToggle={() => setIsMobileMenuOpen((o) => !o)}
           />
         </div>
 
