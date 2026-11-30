@@ -1,52 +1,52 @@
-//timer/components/CustomTimerControls.tsx
 'use client';
 
 import { useAppDispatch, useAppSelector } from '@/core/store/store.hooks';
 import { setCustomMinutes } from '@/hooks/studyGroup/features/timer/timerSlice';
+import { Minus, Plus } from 'lucide-react';
 
 export default function CustomTimerControls() {
   const dispatch = useAppDispatch();
-  const { customMinutes, isActive } = useAppSelector(state => ({
-    customMinutes: state.timer.customMinutes,
-    isActive: state.timer.isActive,
-  }));
+  
+  // Separate selectors: each returns a primitive, so no infinite re-render
+  const customMinutes = useAppSelector(state => state.timer.customMinutes) ?? 15;
+  const isActive = useAppSelector(state => state.timer.isActive);
 
-  const handleCustomTimerChange = (increment: number) => {
-    const newValue = customMinutes + increment;
-    if (newValue >= 1 && newValue <= 180) {
-      dispatch(setCustomMinutes(newValue));
-    }
+  const change = (increment: number) => {
+    const next = Math.min(180, Math.max(0, customMinutes + increment));
+    if (next !== customMinutes) dispatch(setCustomMinutes(next));
   };
 
+  const btn =
+    'grid h-10 w-10 place-items-center rounded-xl border border-[#d4c4b5] bg-white text-[#4a3728] shadow-sm transition hover:bg-[#f6ede8] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50';
+
+  const quickBtn =
+    'rounded-lg border border-[#d4c4b5] bg-white px-2.5 py-1.5 text-xs font-bold text-[#4a3728] transition hover:bg-[#f6ede8] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50';
+
   return (
-    <div className="mb-4 mt-4 sm:mb-6">
-      <label className="block text-xs font-bold text-[#4a3728]/70 uppercase tracking-wider mb-2 sm:mb-3 text-center">
-        Set Duration (Minutes)
-      </label>
-      <div className="flex items-center justify-center gap-3 sm:gap-4">
-        <button
-          onClick={() => handleCustomTimerChange(-5)}
-          disabled={isActive}
-          className="w-9 h-9 sm:w-10 sm:h-10 bg-[#e0d8cf]/60 hover:bg-[#e0d8cf]/80 text-[#4a3728] rounded-lg font-bold transition-all duration-300 hover:scale-110 shadow-md flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M20 12H4"/>
-          </svg>
+    <div>
+      <p className="mb-2 text-center text-xs font-semibold uppercase tracking-wider text-[#6b5847]">
+        Set duration (minutes)
+      </p>
+      <div className="flex items-center justify-center gap-3">
+        <button type="button" aria-label="Decrease by 5 minutes" onClick={() => change(-5)} disabled={isActive} className={quickBtn}>
+          -5
         </button>
-        
-        <div className="bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] text-[#f6ede8] rounded-xl px-5 py-2.5 sm:px-6 sm:py-3 min-w-20 sm:min-w-25 text-center">
-          <div className="text-2xl sm:text-3xl font-black">{customMinutes}</div>
-          <div className="text-xs font-bold opacity-80">minutes</div>
+
+        <button type="button" aria-label="Decrease by 1 minute" onClick={() => change(-1)} disabled={isActive} className={btn}>
+          <Minus size={18} />
+        </button>
+
+        <div className="min-w-24 rounded-xl bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] px-5 py-2.5 text-center text-[#f6ede8]">
+          <div className="text-3xl font-black leading-none">{customMinutes}</div>
+          <div className="mt-1 text-xs font-bold opacity-80">minutes</div>
         </div>
 
-        <button
-          onClick={() => handleCustomTimerChange(5)}
-          disabled={isActive}
-          className="w-9 h-9 sm:w-10 sm:h-10 bg-[#e0d8cf]/60 hover:bg-[#e0d8cf]/80 text-[#4a3728] rounded-lg font-bold transition-all duration-300 hover:scale-110 shadow-md flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M12 4v16m8-8H4"/>
-          </svg>
+        <button type="button" aria-label="Increase by 1 minute" onClick={() => change(1)} disabled={isActive} className={btn}>
+          <Plus size={18} />
+        </button>
+
+        <button type="button" aria-label="Increase by 5 minutes" onClick={() => change(5)} disabled={isActive} className={quickBtn}>
+          +5
         </button>
       </div>
     </div>
