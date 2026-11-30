@@ -13,8 +13,11 @@ import {
   Clock,
   IndianRupee,
   AlertTriangle,
+  BellRing,
 } from "lucide-react";
 import AdminService from "@/lib/api/admin.service";
+import SessionNotifyActions, { SessionAction, SessionLinkInfo } from "./SessionNotifyActions";
+import { AdminConfirmDialog, AdminToast, AdminToastState } from "./AdminFeedback";
 
 // ── Interfaces ───────────────────────────────────────────────────
 
@@ -47,6 +50,7 @@ interface SessionItem {
   pricing?: SessionPricing;
   payment?: SessionPayment;
   createdAt?: string;
+  linkInfo?: SessionLinkInfo;
   // Enriched from aggregation / backend
   mentorName?: string;
   mentorTitle?: string;
@@ -199,6 +203,13 @@ export default function SessionsView() {
   // Modal
   const [selectedSession, setSelectedSession] = useState<SessionItem | null>(null);
 
+  // Send link / Remind
+  const [confirmAction, setConfirmAction] = useState<{ action: SessionAction | "remind-today"; id?: string } | null>(null);
+  const [busy, setBusy] = useState<Record<string, SessionAction>>({});
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [toast, setToast] = useState<AdminToastState | null>(null);
+  const closeToast = useCallback(() => setToast(null), []);
+
   const requestIdRef = useRef(0);
 
   const isFiltered = kindFilter !== "booked" || statusFilter !== "" || sessionTypeFilter !== "";
@@ -240,10 +251,67 @@ export default function SessionsView() {
     fetchSessions();
   }, [fetchSessions]);
 
+  // Action ke baad list refresh. Ref isliye taaki beech me filter / page badla ho to naye wale fetch hon.
+  const fetchSessionsRef = useRef(fetchSessions);
+  useEffect(() => {
+    fetchSessionsRef.current = fetchSessions;
+  }, [fetchSessions]);
+
+  const runConfirmedAction = async () => {
+    if (!confirmAction) return;
+    const { action, id } = confirmAction;
+    setConfirmAction(null);
+
+    if (action === "remind-today") {
+      setBulkBusy(true);
+      try {
+        const res = await AdminService.remindTodaySessions();
+        const skipped = res.skipped ? `, ${res.skipped} skipped (already sent)` : "";
+        setToast({
+          type: res.failed > 0 ? "error" : "success",
+          message:
+            res.total === 0
+              ? "There are no upcoming sessions for today"
+              : `Reminders: ${res.sent} sent, ${res.failed} failed${skipped}`,
+        });
+      } catch (err: unknown) {
+        setToast({ type: "error", message: err instanceof Error ? err.message : "Failed to send reminders." });
+      } finally {
+        setBulkBusy(false);
+        void fetchSessionsRef.current();
+      }
+      return;
+    }
+
+    if (!id) return;
+    setBusy((current) => ({ ...current, [id]: action }));
+    try {
+      if (action === "send-link") {
+        await AdminService.sendSessionLink(id);
+        setToast({ type: "success", message: "Link sent to both mentor and mentee" });
+      } else {
+        await AdminService.remindSession(id);
+        setToast({ type: "success", message: "Reminder sent to both mentor and mentee" });
+      }
+    } catch (err: unknown) {
+      setToast({ type: "error", message: err instanceof Error ? err.message : "Request failed." });
+    } finally {
+      setBusy((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+      void fetchSessionsRef.current();
+    }
+  };
+
   // Escape closes modal
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedSession(null);
+      if (e.key === "Escape") {
+        setSelectedSession(null);
+        setConfirmAction(null);
+      }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
@@ -356,6 +424,19 @@ export default function SessionsView() {
             Refresh
           </button>
         </div>
+      </div>
+
+      {/* Bulk reminder */}
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setConfirmAction({ action: "remind-today" })}
+          disabled={bulkBusy}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[#4a3728] text-white hover:bg-[#38291e] disabled:opacity-60 transition-colors"
+        >
+          {bulkBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BellRing className="w-3.5 h-3.5" />}
+          {bulkBusy ? "Sending reminders..." : "Send reminder to all today's sessions"}
+        </button>
       </div>
 
       {/* Error */}
@@ -505,6 +586,14 @@ export default function SessionsView() {
                           >
                             {STATUS_LABELS[session.status || ""] || session.status || "—"}
                           </span>
+                          {session.linkInfo?.state === "link_sent" && (
+                            <span
+                              className="block w-fit mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                              style={{ backgroundColor: "#f3ece4", color: "#4a3728" }}
+                            >
+                              Link sent
+                            </span>
+                          )}
                         </td>
 
                         {/* Price */}
@@ -522,6 +611,15 @@ export default function SessionsView() {
 
                         {/* Actions */}
                         <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1.5">
+                          <SessionNotifyActions
+                            linkInfo={session.linkInfo}
+                            busyAction={busy[session.sessionId || session._id || ""]}
+                            disabled={bulkBusy}
+                            onAction={(action) =>
+                              setConfirmAction({ action, id: session.sessionId || session._id })
+                            }
+                          />
                           <button
                             type="button"
                             onClick={() => setSelectedSession(session)}
@@ -531,6 +629,7 @@ export default function SessionsView() {
                             <Eye className="w-3 h-3 text-[#7a5c3e]" />
                             <span>View</span>
                           </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -568,6 +667,20 @@ export default function SessionsView() {
           )}
         </div>
       )}
+
+      <AdminConfirmDialog
+        open={confirmAction !== null}
+        message={
+          confirmAction?.action === "send-link"
+            ? "The link will be sent to both the mentor and the mentee. Continue?"
+            : confirmAction?.action === "remind"
+              ? "A reminder will be sent to both the mentor and the mentee. Continue?"
+              : "A reminder will be sent to the mentor and mentee of all upcoming sessions today. Continue?"
+        }
+        onConfirm={() => void runConfirmedAction()}
+        onCancel={() => setConfirmAction(null)}
+      />
+      <AdminToast toast={toast} onClose={closeToast} />
 
       {/* ── Details Modal ──────────────────────────────────────── */}
       {selectedSession && (

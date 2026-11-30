@@ -11,9 +11,12 @@ import {
   Flag,
   IndianRupee,
   Wallet,
+  CalendarCheck,
+  Link2,
 } from "lucide-react";
 import AdminLayout from "./AdminLayout";
-import AdminService from "@/lib/api/admin.service";
+import AdminService, { SessionLinkStats } from "@/lib/api/admin.service";
+import NotificationSettingsView from "./NotificationSettingsView";
 import CommunityService from "@/lib/api/community.service";
 import PayoutService from "@/lib/api/payout.service";
 import SeniorMentorApplicationService from "@/lib/api/seniorMentorApplication.service";
@@ -39,6 +42,7 @@ function formatINR(val: number): string {
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   dashboard: { title: "Dashboard", subtitle: "Mentorship module overview" },
+  notifications: { title: "Notifications", subtitle: "Session email templates and reminder timing" },
   "pending-mentors": { title: "Pending Mentors", subtitle: "Applications waiting for approval" },
   "all-mentors": { title: "All Mentors", subtitle: "Manage active and suspended mentors" },
   "college-mentors": { title: "College Mentors", subtitle: "Review and manage senior mentor and alumni applications" },
@@ -111,11 +115,19 @@ function StatCard({ label, value, icon: Icon, accent, iconBg, iconColor }: StatC
   );
 }
 
-function DashboardOverview({ stats, loading }: { stats: DashboardStats | null; loading: boolean }) {
+function DashboardOverview({
+  stats,
+  linkStats,
+  loading,
+}: {
+  stats: DashboardStats | null;
+  linkStats: SessionLinkStats | null;
+  loading: boolean;
+}) {
   if (loading) {
     return (
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {Array.from({ length: 7 }).map((_, i) => (
+        {Array.from({ length: 9 }).map((_, i) => (
           <div
             key={i}
             className="h-[104px] rounded-2xl animate-pulse"
@@ -130,6 +142,22 @@ function DashboardOverview({ stats, loading }: { stats: DashboardStats | null; l
   const show = (v: number | undefined): string | number => (stats == null ? "—" : v ?? 0);
 
   const cards: StatCardConfig[] = [
+    {
+      label: "Today's sessions",
+      value: linkStats?.todaySessions ?? "—",
+      icon: CalendarCheck,
+      accent: "#7a5c3e",
+      iconBg: "#f3ece4",
+      iconColor: "#7a5c3e",
+    },
+    {
+      label: "Links not sent",
+      value: linkStats?.linkNotSent ?? "—",
+      icon: Link2,
+      accent: "#b8860b",
+      iconBg: "#fbf1dc",
+      iconColor: "#b8860b",
+    },
     {
       label: "Total Mentors",
       value: show(stats?.totalMentors),
@@ -223,6 +251,18 @@ export default function MentorshipAdminPage() {
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [linkStats, setLinkStats] = useState<SessionLinkStats | null>(null);
+  // Dashboard kholne par fresh numbers (fail ho to card par "—")
+  useEffect(() => {
+    if (activePage !== "dashboard") return;
+    let cancelled = false;
+    AdminService.getSessionLinkStats()
+      .then((data) => !cancelled && setLinkStats(data))
+      .catch(() => !cancelled && setLinkStats(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [activePage]);
   // null = not loaded / failed to load (no badge shown)
   const [pendingMentorCount, setPendingMentorCount] = useState<number | null>(null);
   const [pendingCollegeMentorCount, setPendingCollegeMentorCount] = useState<number | null>(null);
@@ -365,7 +405,7 @@ export default function MentorshipAdminPage() {
 
       {activePage === "dashboard" && (
         <div className="space-y-5">
-          <DashboardOverview stats={stats} loading={loading} />
+          <DashboardOverview stats={stats} linkStats={linkStats} loading={loading} />
 
           {/* Payouts shortcut (sidebar mein link na ho tab bhi yahan se khulega) */}
           <button
@@ -382,7 +422,7 @@ export default function MentorshipAdminPage() {
                 <span className="block text-base font-bold">Mentor Payouts</span>
                 <span className="block text-xs opacity-80">
                   {heldPayoutCount == null
-                    ? "Payouts review karne ke liye kholo"
+                    ? "Open to review payouts"
                     : heldPayoutCount === 0
                       ? "No payouts are pending approval at this time."
                       : `${heldPayoutCount} payout approval ka intezaar kar rahe hain`}
@@ -430,6 +470,8 @@ export default function MentorshipAdminPage() {
 
       {activePage === "sessions" && <SessionsView />}
 
+      {activePage === "notifications" && <NotificationSettingsView />}
+
       {activePage === "payouts" && (
         <PayoutsView onHeldCountChange={(count) => setHeldPayoutCount(count)} />
       )}
@@ -450,6 +492,7 @@ export default function MentorshipAdminPage() {
         activePage !== "all-reviews" &&
         activePage !== "reviews" &&
         activePage !== "sessions" &&
+        activePage !== "notifications" &&
 
         activePage !== "payouts" &&
         activePage !== "approved-payments" &&
