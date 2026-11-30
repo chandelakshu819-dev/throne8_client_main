@@ -14,6 +14,10 @@ import BrandWordmark from "@/shared/uiComponents/BrandWordmark";
 import { openResumeApp, RESUME_ICON_PATH } from "@/config/resume";
 import Link from "next/link";
 import MobileBottomNavbar from "@/shared/uiComponents/MobileBottomNavbar";
+import {
+  useDashboardMenuState,
+  toggleDashboardMenu,
+} from "@/shared/uiComponents/dashboardMenuStore";
 
 interface ProfileNavbarProps {
   profileImage: string;
@@ -98,6 +102,12 @@ const ProfileNavbar: React.FC<ProfileNavbarProps> = ({
     pathname?.startsWith(p)
   );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // Dashboard (mentee / mentor / senior) layout jab register ho to hamburger usi ka menu kholta hai
+  const dashboardMenu = useDashboardMenuState();
+  const showDashboardMenuButton = isMentorshipRoute && dashboardMenu.registered;
+  // Mentorship pages par main menu hata diya: wahi items neeche bottom nav me hain
+  // aur Sign Out avatar dropdown me hai. Baaki pages par purana hamburger as-is.
+  const showMainMenuButton = !isMentorshipRoute;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isProfilePanelOpen, setIsProfilePanelOpen] = useState(false);
@@ -263,6 +273,34 @@ const ProfileNavbar: React.FC<ProfileNavbarProps> = ({
           <div className="flex items-center h-16 gap-2 w-full">
             {/* Left Section: Mobile Menu Button + Wordmark */}
             <div className="flex items-center gap-2 flex-shrink-0">
+              {showDashboardMenuButton && (
+                <div className="md:hidden">
+                  <button
+                    onClick={toggleDashboardMenu}
+                    className="relative text-[#4a3728] hover:bg-[#EFE3D8] rounded-lg p-2 transition-colors duration-200"
+                    aria-label="Toggle dashboard menu"
+                    aria-expanded={dashboardMenu.open}
+                  >
+                    <svg
+                      className="w-6 h-6"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M4 6h16M4 12h16m-7 6h7"
+                      />
+                    </svg>
+                    {dashboardMenu.hasUnread && (
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#b91c1c]" />
+                    )}
+                  </button>
+                </div>
+              )}
+              {showMainMenuButton && (
               <div className="lg:hidden">
                 <button
                   onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -288,9 +326,15 @@ const ProfileNavbar: React.FC<ProfileNavbarProps> = ({
                   </svg>
                 </button>
               </div>
+              )}
               <div className="flex-shrink-0">
                 <BrandWordmark href={HOME_PATH} />
               </div>
+              {showDashboardMenuButton && dashboardMenu.title && (
+                <span className="md:hidden min-w-0 max-w-[30vw] truncate text-sm font-bold text-[#4a3728] pl-2 border-l border-[#E5D9CE]">
+                  {dashboardMenu.title}
+                </span>
+              )}
             </div>
 
             {/* Middle Section: Desktop Navigation */}

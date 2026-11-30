@@ -9,6 +9,8 @@ import { isNotificationForRole } from "@/features/mentorship/utils/notificationR
 import { useSocket } from "@/core/realtime/useSocket";
 import SeniorMentorSidebar from "./SeniorMentorSidebar";
 import { useRouter } from "next/navigation";
+import { useRegisterDashboardMenu } from "@/shared/uiComponents/dashboardMenuStore";
+import MobileMenuArrow from "@/shared/uiComponents/MobileMenuArrow";
 
 // Sirf active tab ka code download hoga
 const PageLoader = () => (
@@ -34,6 +36,15 @@ function normalizeNotifications(res: any): any[] {
   if (Array.isArray(data?.data)) return data.data;
   return [];
 }
+
+const SENIOR_TAB_TITLES: Record<string, string> = {
+  profile: "Profile",
+  services: "Services",
+  availability: "Availability",
+  bookings: "Bookings",
+  analytics: "Analytics",
+  notifications: "Notifications",
+};
 
 export default function SeniorMentorLayout({
   userId,
@@ -138,6 +149,20 @@ export default function SeniorMentorLayout({
 
   const unreadNotificationCount = notifications.filter((n) => !n.isRead).length;
 
+  // Global navbar ka hamburger ab isi dashboard menu ko open/close karta hai
+  // (early return se pehle hi call hona chahiye: hooks ka order na bigde)
+  useRegisterDashboardMenu({
+    title: SENIOR_TAB_TITLES[activeTab] || "Dashboard",
+    hasUnread: unreadNotificationCount > 0,
+    open: isMobileMenuOpen,
+    setOpen: setIsMobileMenuOpen,
+  });
+
+  // Tab badalne par drawer band
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [activeTab]);
+
   useEffect(() => {
     if (!userId) return;
 
@@ -195,17 +220,6 @@ export default function SeniorMentorLayout({
     <div className="flex flex-col h-screen bg-[#f6ede8] font-sans">
       <div className="h-16 md:h-20 shrink-0" aria-hidden="true" />
 
-      {/* Mobile header: sidebar hamburger (wordmark global navbar me already hai) */}
-      <div className="md:hidden flex items-center px-4 h-14 shrink-0 bg-[#fbf7f3] border-b border-[#e0d8cf]">
-        <button
-          onClick={() => setIsMobileMenuOpen(true)}
-          className="p-2 -ml-2 text-[#4a3728] hover:bg-[#f3ece4] rounded-lg transition-colors"
-          aria-label="Open menu"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
-        </button>
-      </div>
-
       <div className="flex flex-1 min-h-0 relative">
         {isMobileMenuOpen && (
           <div
@@ -223,6 +237,10 @@ export default function SeniorMentorLayout({
             application={application}
             activeTab={activeTab}
             unreadNotificationCount={unreadNotificationCount}
+          />
+          <MobileMenuArrow
+            isOpen={isMobileMenuOpen}
+            onToggle={() => setIsMobileMenuOpen((o) => !o)}
           />
         </div>
 

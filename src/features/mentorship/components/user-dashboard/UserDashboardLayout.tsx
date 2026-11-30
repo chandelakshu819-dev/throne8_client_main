@@ -12,6 +12,8 @@ import { joinMentorshipSession } from "@/features/mentorship/services/sessionJoi
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { useSocket } from "@/core/realtime/useSocket";
+import { useRegisterDashboardMenu } from "@/shared/uiComponents/dashboardMenuStore";
+import MobileMenuArrow from "@/shared/uiComponents/MobileMenuArrow";
 
 // Tab loader: sirf jab tab khulta hai tab uska code download hota hai
 const PageLoader = () => (
@@ -333,6 +335,14 @@ export default function UserDashboardLayout({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
+  // Global navbar (Throne8 wala top bar) ka hamburger ab isi dashboard menu ko open/close karta hai
+  useRegisterDashboardMenu({
+    title: PAGE_TITLES[activePage] || "Dashboard",
+    hasUnread: safeNotifications.some((n) => !n.isRead),
+    open: isMobileMenuOpen,
+    setOpen: setIsMobileMenuOpen,
+  });
+
   return (
     <div className="flex flex-col h-[100dvh] md:h-screen bg-[#f6ede8]">
       {/* Global navbar (fixed, h-16) ke liye spacer: mobile + desktop dono pe */}
@@ -364,23 +374,6 @@ export default function UserDashboardLayout({
         </div>
       )}
 
-      {/* Mobile sub-bar: sidebar menu button + current page naam (branding/main menu global navbar me hai) */}
-      <div className="md:hidden flex items-center gap-2 px-3 h-12 shrink-0 bg-[#fbf7f3] border-b border-[#e0d8cf]">
-        <button
-          onClick={() => setIsMobileMenuOpen(true)}
-          className="relative p-2 text-[#4a3728] hover:bg-[#f3ece4] rounded-lg transition-colors"
-          aria-label="Open dashboard menu"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
-          {safeNotifications.some((n) => !n.isRead) && (
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#b91c1c]" />
-          )}
-        </button>
-        <span className="text-sm font-bold text-[#4a3728] truncate">
-          {PAGE_TITLES[activePage] || "Dashboard"}
-        </span>
-      </div>
-
       <div className="flex flex-1 min-h-0 relative">
         {/* Mobile Menu Overlay */}
         {isMobileMenuOpen && (
@@ -408,6 +401,10 @@ export default function UserDashboardLayout({
             isCollapsed={isSidebarCollapsed}
             onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
             sessions={sessions}
+          />
+          <MobileMenuArrow
+            isOpen={isMobileMenuOpen}
+            onToggle={() => setIsMobileMenuOpen((o) => !o)}
           />
         </div>
         <main className="flex-1 overflow-y-auto">
