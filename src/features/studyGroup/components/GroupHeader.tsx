@@ -56,11 +56,11 @@ const GroupHeader = () => {
             />
           </div>
 
-          <div className="relative flex flex-col items-center justify-center px-4 sm:px-7 lg:px-10 py-5 sm:py-6 lg:py-7">
-            <div className="flex flex-col gap-4 sm:gap-5 max-w-4xl mx-auto text-center z-[100] w-full">
+          <div className="relative flex flex-col items-start justify-center px-4 sm:px-7 lg:px-10 py-5 sm:py-6 lg:py-7">
+            <div className="flex flex-col items-start gap-4 sm:gap-5 text-left z-[100] w-full">
               {/* Heading Area */}
-              <div className="space-y-2 sm:space-y-2.5">
-                <div className="inline-flex items-center gap-2 bg-white/75 backdrop-blur-md px-3 py-1 rounded-full border border-[#8b7355]/20 shadow-[0_2px_10px_-2px_rgba(74,55,40,0.08)]">
+              <div className="flex flex-col items-start space-y-2 sm:space-y-2.5 w-full">
+                <div className="inline-flex items-center gap-2 bg-white/80 backdrop-blur-md px-3 py-1 rounded-full border border-[#8b7355]/20 shadow-[0_2px_10px_-2px_rgba(74,55,40,0.08)]">
                   <span className="flex items-center justify-center w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#8b7355]/15 text-[#4a3728]">
                     <GraduationCap className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                   </span>
@@ -71,12 +71,12 @@ const GroupHeader = () => {
 
                 <h1 className="text-2xl sm:text-4xl lg:text-[2.625rem] font-extrabold tracking-[-0.025em] text-[#3a2a1e] leading-[1.12]">
                   Find Your{' '}
-                  <span className="block sm:inline bg-gradient-to-r from-[#4a3728] via-[#8b7355] to-[#6b5847] bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-[#4a3728] via-[#8b7355] to-[#6b5847] bg-clip-text text-transparent">
                     Study Group
                   </span>
                 </h1>
 
-                <p className="mx-auto max-w-xl text-sm sm:text-[15px] lg:text-base text-[#6b5847]/90 font-medium leading-relaxed">
+                <p className="max-w-2xl text-sm sm:text-[15px] lg:text-base text-[#6b5847]/90 font-medium leading-relaxed">
                   Connect with{' '}
                   <span className="text-[#4a3728] font-semibold">passionate learners</span>,
                   collaborate on projects, and reach your{' '}
@@ -85,7 +85,7 @@ const GroupHeader = () => {
               </div>
 
               {/* Search — controlled by Redux */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 relative w-full max-w-2xl mx-auto" style={{ zIndex: 100 }}>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-start gap-2.5 sm:gap-3 relative w-full max-w-2xl" style={{ zIndex: 100 }}>
                 <div className="flex-1 relative group">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8b7355]/70 group-focus-within:text-[#4a3728] transition-colors duration-200 pointer-events-none">
                     <Search className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
@@ -126,29 +126,31 @@ const GroupHeader = () => {
               </div>
 
               {/* Stats */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 w-full max-w-3xl mx-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 w-full">
                 {statItems.map((stat) => (
                   <div
                     key={stat.label}
-                    className="group/stat flex flex-col items-center justify-center gap-1 bg-white/75 hover:bg-white/95 backdrop-blur-md px-3 py-2.5 sm:py-3 rounded-2xl border border-white/80 hover:border-[#8b7355]/25 shadow-[0_4px_16px_-6px_rgba(74,55,40,0.08)] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.16)] hover:-translate-y-0.5 transition-all duration-200"
+                    className="group/stat flex items-center gap-3 bg-white/80 hover:bg-white/95 backdrop-blur-md px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl border border-white/85 hover:border-[#8b7355]/25 shadow-[0_4px_16px_-6px_rgba(74,55,40,0.08)] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.16)] hover:-translate-y-0.5 transition-all duration-200 text-left"
                   >
-                    <div className="flex items-center gap-1.5">
-                      {stat.live ? (
+                    {stat.live ? (
+                      <span className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex-shrink-0">
                         <span className="relative flex h-2.5 w-2.5">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                           <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
                         </span>
-                      ) : (
-                        <span className="flex items-center justify-center w-5 h-5 rounded-lg bg-[#8b7355]/10 group-hover/stat:bg-[#8b7355]/15 transition-colors">
-                          {stat.icon}
-                        </span>
-                      )}
-                      <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#3a2a1e] tabular-nums leading-none">
+                      </span>
+                    ) : (
+                      <span className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#8b7355]/15 to-[#6b5847]/10 border border-[#8b7355]/15 flex-shrink-0 group-hover/stat:from-[#8b7355]/20 group-hover/stat:to-[#6b5847]/15 transition-colors">
+                        {stat.icon}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex flex-col items-start">
+                      <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#3a2a1e] tabular-nums leading-tight">
                         {stat.value}
                       </span>
-                    </div>
-                    <div className="text-xs sm:text-[13px] text-[#6b5847] font-semibold tracking-wide whitespace-nowrap">
-                      {stat.label}
+                      <span className="text-xs sm:text-[13px] text-[#6b5847] font-semibold tracking-wide truncate w-full">
+                        {stat.label}
+                      </span>
                     </div>
                   </div>
                 ))}
