@@ -30,6 +30,23 @@ import MentorService from "@/lib/api/mentorship.service";
 import FindMentorModal from "@/features/mentorship/components/sections/FindMentorModal";
 import { parseRoleCompany } from "@/shared/utils/mentorFormat";
 
+/**
+ * Classifies a mentor as "college" or "industry".
+ * NOTE: the field name is not confirmed. It checks the most common ones.
+ * If your API uses a different field, add it to the list below.
+ * Anything that does not look like a college mentor is counted as industry.
+ */
+function getMentorKind(m: any): "college" | "industry" {
+    const raw = String(
+        m?.mentorType ?? m?.type ?? m?.category ?? m?.mentorCategory ?? m?.mentorKind ?? ""
+    ).toLowerCase();
+
+    if (raw.includes("college") || raw.includes("student") || raw.includes("campus")) {
+        return "college";
+    }
+    return "industry";
+}
+
 export default function ThroneUltraPremium() {
     const [compareList, setCompareList] = useState<number[]>([]);
     const [activeTimezone] = useState("IST (UTC+5:30)");
@@ -49,7 +66,7 @@ export default function ThroneUltraPremium() {
     // Mentor Data for the landing page mentor
     const [pageMentorData, setPageMentorData] = useState<any>(null);
 
-    // Ek hi baar mentors fetch: Find Mentor modal aur Our Impact stats dono isse chalte hain
+    // Single mentors fetch: used by both the Find Mentor modal and the Our Impact stats
     const [mentorsRaw, setMentorsRaw] = useState<any[]>([]);
     const [mentorsTotal, setMentorsTotal] = useState(0);
     const [mentorsLoading, setMentorsLoading] = useState(true);
@@ -59,7 +76,7 @@ export default function ThroneUltraPremium() {
 
     // Auto-open BecomeMentorModal when navigated here from ProfileDropdown
     // "Apply to unlock" link (?openMentorForm=true)
-    // Sirf logged-in user ke liye. Logged out ho to pehle login par bhejo.
+    // Only for logged-in users. If logged out, send to login first.
     useEffect(() => {
         if (searchParams?.get("openMentorForm") !== "true") return;
         if (authLoading) return;
@@ -93,15 +110,15 @@ export default function ThroneUltraPremium() {
             .then((res: any) => {
                 if (!active) return;
                 const list = Array.isArray(res?.data) ? res.data : [];
-                // Duplicate mentorId hata do
+                // Remove duplicate mentorIds
                 const unique = list.filter(
                     (m: any, idx: number, arr: any[]) =>
                         arr.findIndex((x) => x.mentorId === m.mentorId) === idx
                 );
                 setMentorsRaw(unique);
 
-                // Agar API total bhejti hai (limit 50 se zyada mentors) to wo use hoga.
-                // Field ka naam alag ho to yahan adjust kar lena.
+                // If the API returns a total (more than the 50 limit) it is used.
+                // Adjust the field name here if your API uses a different one.
                 const apiTotal = Number(res?.pagination?.total ?? res?.total);
                 setMentorsTotal(Number.isFinite(apiTotal) && apiTotal > 0 ? apiTotal : unique.length);
             })
@@ -168,7 +185,7 @@ export default function ThroneUltraPremium() {
         else if (compareList.length < 3) setCompareList([...compareList, id]);
     };
 
-    // Find Mentor modal ke liye mentors (role/company ab " @ " aur " at " dono se parse hote hain)
+    // Mentors for the Find Mentor modal (role/company are parsed from both " @ " and " at ")
     const findMentorMentors = useMemo(
         () =>
             mentorsRaw.map((m: any) => {
@@ -204,7 +221,7 @@ export default function ThroneUltraPremium() {
         [mentorsRaw]
     );
 
-    // Our Impact ke real numbers (hardcoded 3000+/350K+/70+ ki jagah)
+    // Real numbers for Our Impact (and CTASection, which still uses sessions/domains)
     const impactStats = useMemo(() => {
         const sessions = mentorsRaw.reduce(
             (sum, m) =>
@@ -218,7 +235,18 @@ export default function ThroneUltraPremium() {
         mentorsRaw.forEach((m) => {
             if (Array.isArray(m.domains)) m.domains.forEach((d: string) => d && domainSet.add(d));
         });
-        return { mentors: mentorsTotal, sessions, domains: domainSet.size };
+
+        // College vs industry split (counted from the fetched mentors)
+        const collegeMentors = mentorsRaw.filter((m) => getMentorKind(m) === "college").length;
+        const industryMentors = mentorsRaw.length - collegeMentors;
+
+        return {
+            mentors: mentorsTotal,
+            sessions,
+            domains: domainSet.size,
+            collegeMentors,
+            industryMentors,
+        };
     }, [mentorsRaw, mentorsTotal]);
 
     const pageMentorName = pageMentorData
@@ -294,8 +322,9 @@ export default function ThroneUltraPremium() {
                 toggleCompare={toggleCompare}
                 compareList={compareList}
             />
-                        {/* Company Logos (real mentors' companies) */}
-                        <CompanyLogosSection mentors={mentorsRaw} />
+
+            {/* Company Logos (real mentors' companies) */}
+            <CompanyLogosSection mentors={mentorsRaw} />
 
             {/* 1-to-1 Mentorship Services */}
             <MentorshipServicesSection
