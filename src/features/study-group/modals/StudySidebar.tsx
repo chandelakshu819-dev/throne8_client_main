@@ -9,17 +9,8 @@ const FilterModal = dynamic(() => import("./FilterModal"), { ssr: false });
 const CreateGroupModal = dynamic(() => import("./CreateGroupModal"), { ssr: false });
 
 import {
-  Home,
-  GraduationCap,
-  Search,
-  Star,
-  Users,
-  UserPlus,
-  User,
-  Menu,
-  X,
-  Bell,
-  PanelLeft
+  GraduationCap, Search, Star, Users, UserPlus, User, Menu, X, Bell, PanelLeft,
+  Timer as TimerIcon, Target, ListChecks,
 } from "lucide-react";
 
 import StudyGroupNotificationService from "@/lib/api/studyGroupNotification.service";
@@ -67,21 +58,9 @@ const SIDEBAR_SECTIONS: { title: string; items: SidebarItem[] }[] = [
   {
     title: "Planning",
     items: [
-      {
-        name: "Timer",
-        path: "/study/timer",
-        icon: <Home size={18} />,
-      },
-      {
-        name: "Goals",
-        path: "/study/goals",
-        icon: <Star size={18} />,
-      },
-      {
-        name: "Todo",
-        path: "/study/todo",
-        icon: <Star size={18} />,
-      },
+      { name: "Timer", path: "/study/timer", icon: <TimerIcon size={18} /> },
+{ name: "Goals", path: "/study/goals", icon: <Target size={18} /> },
+{ name: "Todo",  path: "/study/todo",  icon: <ListChecks size={18} /> },
     ],
   },
   {
@@ -280,9 +259,14 @@ const StudySidebar = () => {
   }, []);
 
   const handleAction = useCallback((action: "filter" | "create") => {
-    if (action === "filter") setIsFilterOpen(true);
-    else if (action === "create") setIsCreateGroupOpen(true);
-  }, []);
+  if (action === "filter") {
+    setIsCreateGroupOpen(false); // close Create Group
+    setIsFilterOpen(true);
+  } else if (action === "create") {
+    setIsFilterOpen(false);      // close Filter Groups
+    setIsCreateGroupOpen(true);
+  }
+}, []);
 
   return (
     <>
