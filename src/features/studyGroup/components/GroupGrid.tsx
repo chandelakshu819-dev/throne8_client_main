@@ -36,7 +36,7 @@ interface GroupGridProps {
 
 // ─── Selector map ─────────────────────────────────────────────────────────────
 
-const INITIAL_DESKTOP_CARDS = 3;
+const INITIAL_DESKTOP_CARDS = 4;
 const INITIAL_MOBILE_CARDS = 2;
 
 // ─── Component ────────────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 
 /** One grid for every section on the groups home page. */
 export const GROUP_GRID =
-  "mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
+  "mx-auto grid w-full max-w-6xl grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
 /** Primary button used inside every group card. */
 export const GROUP_BTN =
