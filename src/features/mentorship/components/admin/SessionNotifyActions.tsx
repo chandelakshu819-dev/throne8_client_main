@@ -26,7 +26,7 @@ export default function SessionNotifyActions({ linkInfo, busyAction, disabled, o
     return (
       <span
         className="px-2 text-[#8a7a6a]"
-        title={linkInfo?.state === "pending" ? "Mentor ne booking abhi confirm nahi ki hai" : undefined}
+        title={linkInfo?.state === "pending" ? "The mentor has not confirmed this booking yet" : undefined}
       >
         —
       </span>

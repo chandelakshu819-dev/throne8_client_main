@@ -266,12 +266,12 @@ export default function SessionsView() {
       setBulkBusy(true);
       try {
         const res = await AdminService.remindTodaySessions();
-        const skipped = res.skipped ? `, ${res.skipped} skipped (pehle se bhej rahe the)` : "";
+        const skipped = res.skipped ? `, ${res.skipped} skipped (already sent)` : "";
         setToast({
           type: res.failed > 0 ? "error" : "success",
           message:
             res.total === 0
-              ? "Aaj ke liye koi upcoming session nahi hai"
+              ? "There are no upcoming sessions for today"
               : `Reminders: ${res.sent} sent, ${res.failed} failed${skipped}`,
         });
       } catch (err: unknown) {
@@ -288,10 +288,10 @@ export default function SessionsView() {
     try {
       if (action === "send-link") {
         await AdminService.sendSessionLink(id);
-        setToast({ type: "success", message: "Link mentor aur mentee dono ko bhej diya gaya" });
+        setToast({ type: "success", message: "Link sent to both mentor and mentee" });
       } else {
         await AdminService.remindSession(id);
-        setToast({ type: "success", message: "Reminder mentor aur mentee dono ko bhej diya gaya" });
+        setToast({ type: "success", message: "Reminder sent to both mentor and mentee" });
       }
     } catch (err: unknown) {
       setToast({ type: "error", message: err instanceof Error ? err.message : "Request failed." });
@@ -672,10 +672,10 @@ export default function SessionsView() {
         open={confirmAction !== null}
         message={
           confirmAction?.action === "send-link"
-            ? "Mentor aur mentee dono ko link bheja jayega. Continue?"
+            ? "The link will be sent to both the mentor and the mentee. Continue?"
             : confirmAction?.action === "remind"
-              ? "Mentor aur mentee dono ko reminder bheja jayega. Continue?"
-              : "Aaj ke saare upcoming sessions ke mentor aur mentee ko reminder bheja jayega. Continue?"
+              ? "A reminder will be sent to both the mentor and the mentee. Continue?"
+              : "A reminder will be sent to the mentor and mentee of all upcoming sessions today. Continue?"
         }
         onConfirm={() => void runConfirmedAction()}
         onCancel={() => setConfirmAction(null)}

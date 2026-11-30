@@ -15,8 +15,8 @@ const TEMPLATE_LABELS: Record<TemplateKey, string> = {
 };
 
 const REMINDERS: { key: ReminderKey; label: string; unit: string; factor: number; min: number; max: number }[] = [
-  { key: "firstReminder", label: "Pehla reminder", unit: "ghante pehle", factor: 60, min: 1, max: 168 },
-  { key: "finalReminder", label: "Aakhri reminder", unit: "minute pehle", factor: 1, min: 5, max: 55 },
+  { key: "firstReminder", label: "First reminder", unit: "hours before", factor: 60, min: 1, max: 168 },
+  { key: "finalReminder", label: "Final reminder", unit: "minutes before", factor: 1, min: 5, max: 55 },
 ];
 
 const inputClass =
@@ -62,7 +62,7 @@ export default function NotificationSettingsView() {
     setSaving(true);
     try {
       setSettings(await AdminService.updateNotificationSettings(settings));
-      setToast({ type: "success", message: "Settings save ho gayi" });
+      setToast({ type: "success", message: "Settings saved" });
     } catch (err: unknown) {
       setToast({ type: "error", message: err instanceof Error ? err.message : "Save failed." });
     } finally {

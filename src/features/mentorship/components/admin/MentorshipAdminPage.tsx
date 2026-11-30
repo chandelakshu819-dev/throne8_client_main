@@ -143,7 +143,7 @@ function DashboardOverview({
 
   const cards: StatCardConfig[] = [
     {
-      label: "Aaj ke sessions",
+      label: "Today's sessions",
       value: linkStats?.todaySessions ?? "—",
       icon: CalendarCheck,
       accent: "#7a5c3e",
@@ -151,7 +151,7 @@ function DashboardOverview({
       iconColor: "#7a5c3e",
     },
     {
-      label: "Link nahi gaye",
+      label: "Links not sent",
       value: linkStats?.linkNotSent ?? "—",
       icon: Link2,
       accent: "#b8860b",
@@ -422,7 +422,7 @@ export default function MentorshipAdminPage() {
                 <span className="block text-base font-bold">Mentor Payouts</span>
                 <span className="block text-xs opacity-80">
                   {heldPayoutCount == null
-                    ? "Payouts review karne ke liye kholo"
+                    ? "Open to review payouts"
                     : heldPayoutCount === 0
                       ? "No payouts are pending approval at this time."
                       : `${heldPayoutCount} payout approval ka intezaar kar rahe hain`}
