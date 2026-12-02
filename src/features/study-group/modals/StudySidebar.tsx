@@ -80,15 +80,12 @@ const SidebarContent = memo(function SidebarContent({
 }: SidebarContentProps) {
   return (
     <>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4 lg:mb-8 flex-shrink-0">
-        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#4a3728]">
-          Throne8
-        </h2>
-        {/* Close button - only visible on mobile */}
+      {/* Close button - only visible on mobile.
+          The "Throne8" logo now lives in the top nav bar, not in the sidebar. */}
+      <div className="lg:hidden flex justify-end mb-4 flex-shrink-0">
         <button
           onClick={onCloseMobile}
-          className="lg:hidden p-2 hover:bg-black/5 rounded-lg transition-colors"
+          className="p-2 hover:bg-black/5 rounded-lg transition-colors"
           aria-label="Close sidebar"
         >
           <X size={24} className="text-[#4a3728]" />
@@ -304,6 +301,7 @@ const StudySidebar = () => {
       <aside
         className={`
           fixed top-0 left-0 h-screen bg-[#f7f3ee] shadow-lg z-[60] flex flex-col
+          lg:top-20 lg:h-[calc(100vh-5rem)]
           transition-transform duration-300 ease-in-out
           w-72 max-w-[85vw] md:w-64 lg:w-72
           ${isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full"}

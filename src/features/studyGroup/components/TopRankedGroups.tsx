@@ -508,7 +508,7 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
   const [isEnriched, setIsEnriched] = useState(false);
   const isEnriching = apiGroups.length > 0 && !isEnriched;
 
-  const INITIAL_CARDS = 4;
+  const INITIAL_CARDS = 3; // one full row of 3 before "Show More"
   const [showAll, setShowAll] = useState(false);
   const dispatch = useAppDispatch();
   const joinLoading = useAppSelector(selectJoinLoading);
@@ -628,7 +628,7 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
         subtitle="Join the most active and successful study communities"
       />
 
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 justify-items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 justify-items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {displayedGroups.map(group => (
           <div key={group.id} className="h-full">
             <TopRankedCard group={group} onJoinClick={handleJoinClick} getUserInfo={getUserInfo} />
