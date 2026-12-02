@@ -54,8 +54,8 @@ interface FormData {
   description: string;
   category: GroupCategory | '';
   visibility: GroupVisibility;
-  capacity: number;
-  goalHours: number;
+  capacity: number | ''; // '' while the user is typing/clearing the field
+  goalHours: number | ''; // '' while the user is typing/clearing the field
   tags: string[];
   cameraOn: boolean;
   attendanceRequired: boolean;
@@ -67,6 +67,25 @@ interface CreateGroupModalProps {
   onClose: () => void;
   onGroupCreated?: (formData: FormData, groupLink: string) => void;
 }
+
+// ==========================================
+// NUMBER FIELD HELPERS
+// ==========================================
+
+const GOAL_MIN = 1;
+const GOAL_MAX = 24;
+const GOAL_DEFAULT = 8;
+const CAPACITY_MIN = 5;
+const CAPACITY_MAX = 100;
+const CAPACITY_DEFAULT = 20;
+
+// Turns raw input text into number | '' so the field can be fully cleared
+const parseNumberInput = (raw: string): number | '' => {
+  const digits = raw.replace(/[^\d]/g, '');
+  return digits === '' ? '' : parseInt(digits, 10);
+};
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 // ==========================================
 // SHARED STYLES + SMALL BUILDING BLOCKS
@@ -216,8 +235,8 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
     description: '',
     category: '',
     visibility: GroupVisibility.PUBLIC,
-    capacity: 20,
-    goalHours: 8,
+    capacity: CAPACITY_DEFAULT,
+    goalHours: GOAL_DEFAULT,
     tags: [],
     cameraOn: false,
     attendanceRequired: false,
@@ -276,6 +295,17 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
 
   const handleSubmit = async (): Promise<void> => {
     setError('');
+
+    // Number fields can be '' while editing, so validate them before the schema
+    if (formData.goalHours === '' || formData.goalHours < GOAL_MIN || formData.goalHours > GOAL_MAX) {
+      setError(`Daily goal must be between ${GOAL_MIN} and ${GOAL_MAX} hours`);
+      return;
+    }
+    if (formData.capacity === '' || formData.capacity < CAPACITY_MIN || formData.capacity > CAPACITY_MAX) {
+      setError(`Capacity must be between ${CAPACITY_MIN} and ${CAPACITY_MAX}`);
+      return;
+    }
+
     const result = createGroupSchema.safeParse({
       title: formData.title,
       description: formData.description,
@@ -365,8 +395,8 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       description: '',
       category: '',
       visibility: GroupVisibility.PUBLIC,
-      capacity: 20,
-      goalHours: 8,
+      capacity: CAPACITY_DEFAULT,
+      goalHours: GOAL_DEFAULT,
       tags: [],
       cameraOn: false,
       attendanceRequired: false,
@@ -390,11 +420,25 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) =>
     setFormData({ ...formData, category: e.target.value as GroupCategory });
 
+  // Fully editable: the field can be emptied and retyped
   const handleGoalHoursChange = (e: React.ChangeEvent<HTMLInputElement>) =>
-    setFormData({ ...formData, goalHours: parseInt(e.target.value) || 8 });
+    setFormData({ ...formData, goalHours: parseNumberInput(e.target.value) });
 
   const handleCapacityChange = (e: React.ChangeEvent<HTMLInputElement>) =>
-    setFormData({ ...formData, capacity: parseInt(e.target.value) || 20 });
+    setFormData({ ...formData, capacity: parseNumberInput(e.target.value) });
+
+  // Clamp into the allowed range when the user leaves the field
+  const handleGoalHoursBlur = () =>
+    setFormData((f) => ({
+      ...f,
+      goalHours: f.goalHours === '' ? GOAL_DEFAULT : clamp(f.goalHours, GOAL_MIN, GOAL_MAX),
+    }));
+
+  const handleCapacityBlur = () =>
+    setFormData((f) => ({
+      ...f,
+      capacity: f.capacity === '' ? CAPACITY_DEFAULT : clamp(f.capacity, CAPACITY_MIN, CAPACITY_MAX),
+    }));
 
   const handleAttendanceAvgChange = (e: React.ChangeEvent<HTMLInputElement>) =>
     setFormData({ ...formData, attendanceAvg: parseInt(e.target.value) });
@@ -867,30 +911,34 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
         <Section title="Group settings">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <Label htmlFor="cg-goal" hint="1 to 24">
+              <Label htmlFor="cg-goal" hint={`${GOAL_MIN} to ${GOAL_MAX}`}>
                 Daily goal (hours)
               </Label>
               <input
                 id="cg-goal"
-                type="number"
-                min="1"
-                max="24"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 value={formData.goalHours}
                 onChange={handleGoalHoursChange}
+                onBlur={handleGoalHoursBlur}
+                placeholder="e.g. 8"
                 className={INPUT}
               />
             </div>
             <div>
-              <Label htmlFor="cg-capacity" hint="5 to 100">
+              <Label htmlFor="cg-capacity" hint={`${CAPACITY_MIN} to ${CAPACITY_MAX}`}>
                 Capacity
               </Label>
               <input
                 id="cg-capacity"
-                type="number"
-                min="5"
-                max="100"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 value={formData.capacity}
                 onChange={handleCapacityChange}
+                onBlur={handleCapacityBlur}
+                placeholder="e.g. 20"
                 className={INPUT}
               />
             </div>
