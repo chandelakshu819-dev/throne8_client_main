@@ -1,7 +1,7 @@
 //src/app/studyGroup/study/my-groups/page.tsx
 'use client';
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Users, Crown, Calendar, Clock, Camera, CameraOff, Globe, Lock,
@@ -16,9 +16,9 @@ import { deleteGroupThunk, fetchUserStreakThunk, fetchAttendancePercentageThunk,
 import {useAuth} from "@/features/auth/hooks/useAuth";
 import { selectTimerStats } from "@/hooks/studyGroup/features/timer/timerSlice";
 import { getTimerStatsThunk } from "@/hooks/studyGroup/features/timer/timer.thunks";
-import StudyGroupService, { GroupVisibility } from "@/lib/api/studyGroup.service";
+import StudyGroupService, { GroupCategory, GroupVisibility } from "@/lib/api/studyGroup.service";
 import { useGroupData } from "@/features/study-group/hooks/useGroupData";
-import { FormData, Group, SettingsModalProps } from "@/features/study-group/interface";
+import { Group, SettingsModalProps } from "@/features/study-group/interface";
 import { STUDY_PAGE_WRAP } from "@/features/study-group/constants/pageLayout";
 
 
@@ -27,15 +27,44 @@ import { STUDY_PAGE_WRAP } from "@/features/study-group/constants/pageLayout";
 const isGroupLeader = (g: any, uid?: string): boolean =>
   !!g && (g.isCreator === true || (!!uid && g.leaderId === uid));
 
+// ─── Settings form helpers ────────────────────────────────────
+// Every value is kept as a string/boolean while typing, so number fields can be
+// cleared and retyped freely. They are validated and converted only on save.
+interface SettingsForm {
+  title: string;
+  description: string;
+  category: string;
+  visibility: string;
+  goalHours: string;
+  capacity: string;
+  cameraRequired: boolean;
+  attendanceRequired: boolean;
+  minAttendancePercent: string;
+}
+
+const formFromGroup = (g: any): SettingsForm => ({
+  title: g?.title ?? '',
+  description: g?.description ?? '',
+  category: g?.category ?? '',
+  visibility: g?.visibility ?? 'public',
+  goalHours: String(g?.goalHours ?? ''),
+  capacity: String(g?.capacity ?? ''),
+  cameraRequired: !!g?.cameraRequired,
+  attendanceRequired: !!g?.attendanceRequired,
+  minAttendancePercent: String(g?.minAttendancePercent ?? ''),
+});
+
+const fieldCls =
+  'w-full px-3 py-2 border-2 border-[#e0d8cf] focus:border-[#8b7355] rounded-lg outline-none text-xs sm:text-sm text-[#4a3728] bg-white';
+
 // ─── SettingsModal (creator management only) ──────────────────
-const SettingsModal: React.FC<SettingsModalProps> = ({ userId, isOpen, onClose, group, onUpdate, onDelete, onLeave }) => {
+const SettingsModal: React.FC<SettingsModalProps & { initialTab?: string }> = ({ userId, isOpen, onClose, group, onUpdate, onDelete, onLeave, initialTab }) => {
   const dispatch = useAppDispatch();
   const { fetchGroupMembers: fetchEnrichedMembers, groupMembers: enrichedMembers, isLoadingGroupMembers: enrichedLoading, getUserInfoSync } = useGroupData();
   const groupMembers = enrichedMembers; // hook se
   const membersLoading = enrichedLoading; // hook se
   const [showRequestsDropdown, setShowRequestsDropdown] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>('overview');
-  const [isEditing, setIsEditing] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>(initialTab ?? 'overview');
   const pendingRequestsMap = useAppSelector(selectPendingRequests);
   const pendingRequestsLoading = useAppSelector(selectPendingRequestsLoading);
   const respondLoading = useAppSelector(selectRespondToRequestLoading);
@@ -45,33 +74,26 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ userId, isOpen, onClose, 
 
   // Current group ki pending requests
   const pendingRequests = pendingRequestsMap[(group as any)?.groupId] ?? [];
-  const [formData, setFormData] = useState<FormData>({
-    title: group?.title || '',
-    description: group?.description || '',
-    category: group?.category || '',
-    goalHours: group?.goalHours || 8,
-    capacity: group?.capacity || 20,
-    cameraRequired: group?.cameraRequired || false,
-    attendanceRequired: (group as any)?.attendanceRequired || false,
-    minAttendancePercent: (group as any)?.minAttendancePercent ?? null,
-    visibility: group?.visibility || 'public',
-  });
+
+  const [form, setForm] = useState<SettingsForm>(() => formFromGroup(group));
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (group) {
-      setFormData({
-        title: group.title || '',
-        description: group.description || '',
-        category: group.category || '',
-        goalHours: group.goalHours || 8,
-        capacity: group.capacity || 20,
-        cameraRequired: group.cameraRequired || false,
-        attendanceRequired: (group as any)?.attendanceRequired || false,
-        minAttendancePercent: (group as any)?.minAttendancePercent ?? null,
-        visibility: group.visibility || 'public',
-      });
+      setForm(formFromGroup(group));
+      setFormError(null);
     }
   }, [(group as any)?.groupId]);
+
+  const setField = <K extends keyof SettingsForm>(key: K, value: SettingsForm[K]): void => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setFormError(null);
+  };
+
+  // Which fields differ from the saved group?
+  const savedForm = formFromGroup(group);
+  const changedKeys = (Object.keys(form) as (keyof SettingsForm)[]).filter((k) => form[k] !== savedForm[k]);
+  const isDirty = changedKeys.length > 0;
 
   // Real attendance % and warning count per member (leader only, from the server)
   const [memberStats, setMemberStats] = useState<{
@@ -92,10 +114,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ userId, isOpen, onClose, 
     }
   };
 
-  const categories: string[] = [
-    'JEE Aspirant', 'NEET Aspirant', 'UPSC Preparation', 'College Student',
-    'Professional', 'Language Learning', 'Coding & Tech', 'Other'
-  ];
+  // Backend validates category against this enum. Keep the group's current value
+  // selectable even if it is not in the list.
+  const categories: string[] = Object.values(GroupCategory);
+  const categoryOptions: string[] =
+    form.category && !categories.includes(form.category) ? [form.category, ...categories] : categories;
 
   const handleRemoveMember = (memberId: string): void => {
     if (window.confirm('Remove this member from group?')) {
@@ -108,7 +131,52 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ userId, isOpen, onClose, 
     }
   };
 
-  const handleSave = (): void => { if (group) { onUpdate((group as any).groupId, formData); onClose(); } };
+  const handleSave = (): void => {
+    if (!group) return;
+    if (!isDirty) { setFormError('Change at least one field before saving.'); return; }
+    if (!form.title.trim()) { setFormError('Group title is required.'); return; }
+
+    const goal = Number(form.goalHours);
+    const cap = Number(form.capacity);
+    const minAtt = form.minAttendancePercent === '' ? 75 : Number(form.minAttendancePercent);
+    const memberCount = (group as any).currentMemberCount ?? 1;
+
+    if (changedKeys.includes('goalHours') && (form.goalHours === '' || isNaN(goal) || goal < 1 || goal > 24)) {
+      setFormError('Daily goal must be between 1 and 24 hours.'); return;
+    }
+    if (changedKeys.includes('capacity') && (form.capacity === '' || isNaN(cap) || cap < 5 || cap > 100)) {
+      setFormError('Capacity must be between 5 and 100.'); return;
+    }
+    if (changedKeys.includes('capacity') && cap < memberCount) {
+      setFormError(`Capacity can't be lower than the current member count (${memberCount}).`); return;
+    }
+    if (form.attendanceRequired && (changedKeys.includes('minAttendancePercent') || changedKeys.includes('attendanceRequired')) &&
+        (isNaN(minAtt) || minAtt < 50 || minAtt > 100)) {
+      setFormError('Minimum attendance must be between 50 and 100.'); return;
+    }
+
+    // Send only what actually changed
+    const payload: any = {};
+    if (changedKeys.includes('title')) payload.title = form.title.trim();
+    if (changedKeys.includes('description')) payload.description = form.description.trim();
+    if (changedKeys.includes('category')) payload.category = form.category;
+    if (changedKeys.includes('visibility')) payload.visibility = form.visibility;
+    if (changedKeys.includes('goalHours')) payload.goalHours = goal;
+    if (changedKeys.includes('capacity')) payload.capacity = cap;
+    if (changedKeys.includes('cameraRequired')) payload.cameraRequired = form.cameraRequired;
+    if (changedKeys.includes('attendanceRequired')) payload.attendanceRequired = form.attendanceRequired;
+    if (form.attendanceRequired && (changedKeys.includes('minAttendancePercent') || changedKeys.includes('attendanceRequired')))
+      payload.minAttendancePercent = minAtt;
+
+    onUpdate((group as any).groupId, payload);
+    onClose();
+  };
+
+  const handleDiscard = (): void => {
+    setForm(formFromGroup(group));
+    setFormError(null);
+  };
+
   const handleDelete = (): void => { if (group && window.confirm('Are you sure you want to delete this group? This action cannot be undone.')) { onDelete((group as any).groupId); onClose(); } };
   const handleLeave = (): void => { if (group && window.confirm('Are you sure you want to leave this group?')) { onLeave((group as any).groupId); onClose(); } };
 
@@ -228,7 +296,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ userId, isOpen, onClose, 
                 {['overview', 'members', 'settings'].map(tab => (
                   <button
                     key={tab}
-                    onClick={() => { setActiveTab(tab); setIsEditing(false); }}
+                    onClick={() => setActiveTab(tab)}
                     className={`px-3 sm:px-4 py-2 sm:py-3 font-semibold text-xs sm:text-sm transition-all whitespace-nowrap ${activeTab === tab ? 'border-b-4 border-[#8b7355] text-[#4a3728]' : 'text-[#6b5847] hover:text-[#4a3728]'}`}>
                     {/* {tab === 'members' ? `Members (${members.length})` :  */}
                     {tab === 'members' ? `Members (${groupMembers.length || (group as any).currentMemberCount})` : tab.charAt(0).toUpperCase() + tab.slice(1)}
@@ -389,7 +457,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ userId, isOpen, onClose, 
                                 {member.role !== 'leader' && remindButton(member.userId, userInfo.name)}
                               <button
                                 onClick={() => handleRemoveMember(member.userId)}
-                                className="px-2 py-1 bg-[#6b5847] hover:bg-[#4a3728] text-white rounded text-xs font-semibold flex items-center gap-1 flex-shrink-0"
+                                className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-semibold flex items-center gap-1 flex-shrink-0"
                               >
                                 <X size={10} /> Remove
                               </button>
@@ -421,308 +489,273 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ userId, isOpen, onClose, 
                 </div>
               )}
 
-              {activeTab === 'settings' && (() => {
-
-                return (
-                  <div className="space-y-3">
-                    {/* Edit mode header */}
-                    {isEditing && (
-                      <div className="flex items-center justify-between p-2 bg-amber-50 border border-amber-200 rounded-lg">
-                        <span className="text-xs text-amber-700 font-semibold">Editing mode — unsaved changes</span>
-                        <div className="flex gap-2">
-                          <button
-                          
-                            onClick={() => {
-                              setIsEditing(false);
-                              setFormData({
-                                title: group?.title || '',
-                                description: group?.description || '',
-                                category: group?.category || '',
-                                goalHours: group?.goalHours || 8,
-                                capacity: group?.capacity || 20,
-                                cameraRequired: group?.cameraRequired || false,
-                                attendanceRequired: (group as any)?.attendanceRequired || false,
-                                minAttendancePercent: (group as any)?.minAttendancePercent ?? null,
-                                visibility: group?.visibility || 'public'
-                              });
-                            }}
-                            className="p-1.5 bg-white border border-gray-300 hover:bg-gray-100 rounded-lg transition-all"
-                            title="Cancel"
-                          >
-                            <X size={14} className="text-gray-600" />
-                          </button>
-                          <button
-                            onClick={() => { handleSave(); setIsEditing(false); }}
-                            className="p-1.5 bg-[#8b7355] hover:bg-[#6b5847] rounded-lg transition-all"
-                            title="Save"
-                          >
-                            <CheckCircle size={14} className="text-white" />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-[#4a3728] mb-1">Group Title</label>
-                        <input
-                          type="text"
-                          value={formData.title}
-                          onChange={(e) => { setFormData({ ...formData, title: e.target.value }); setIsEditing(true); }}
-                          onDoubleClick={() => setIsEditing(true)}
-                          readOnly={!isEditing}
-                          className={`w-full px-3 py-2 border-2 rounded-lg outline-none text-xs sm:text-sm text-[#4a3728] bg-white ${isEditing ? 'border-[#8b7355] cursor-text' : 'border-[#e0d8cf] cursor-default'}`}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-[#4a3728] mb-1">Category</label>
-                        <select
-                          value={formData.category}
-                          onChange={(e) => { setFormData({ ...formData, category: e.target.value }); setIsEditing(true); }}
-                          disabled={!isEditing}
-                          className={`w-full px-3 py-2 border-2 rounded-lg outline-none text-xs sm:text-sm text-[#4a3728] bg-white ${isEditing ? 'border-[#8b7355]' : 'border-[#e0d8cf] opacity-80'}`}
-                        >
-                          {categories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
-                        </select>
-                      </div>
-                    </div>
-
+              {activeTab === 'settings' && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-[#4a3728] mb-1">Description</label>
-                      <textarea
-                        value={formData.description}
-                        onChange={(e) => { setFormData({ ...formData, description: e.target.value }); setIsEditing(true); }}
-                        onDoubleClick={() => setIsEditing(true)}
-                        readOnly={!isEditing}
-                        rows={2}
-                        className={`w-full px-3 py-2 border-2 rounded-lg outline-none text-xs sm:text-sm text-[#4a3728] bg-white resize-none ${isEditing ? 'border-[#8b7355] cursor-text' : 'border-[#e0d8cf] cursor-default'}`}
+                      <label className="block text-xs font-semibold text-[#4a3728] mb-1">Group Title</label>
+                      <input
+                        type="text"
+                        value={form.title}
+                        onChange={(e) => setField('title', e.target.value)}
+                        className={fieldCls}
                       />
                     </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-[#4a3728] mb-1">Daily Goal (hrs)</label>
-                        <input
-                          type="number" min="1" max="24"
-                          value={formData.goalHours}
-                          onChange={(e) => { setFormData({ ...formData, goalHours: parseInt(e.target.value) || 8 }); setIsEditing(true); }}
-                          onDoubleClick={() => setIsEditing(true)}
-                          readOnly={!isEditing}
-                          className={`w-full px-3 py-2 border-2 rounded-lg outline-none text-xs sm:text-sm text-[#4a3728] bg-white ${isEditing ? 'border-[#8b7355] cursor-text' : 'border-[#e0d8cf] cursor-default'}`}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-[#4a3728] mb-1">Capacity</label>
-                        <input
-                          type="number" min="5" max="100"
-                          value={formData.capacity}
-                          onChange={(e) => { setFormData({ ...formData, capacity: parseInt(e.target.value) || 20 }); setIsEditing(true); }}
-                          onDoubleClick={() => setIsEditing(true)}
-                          readOnly={!isEditing}
-                          className={`w-full px-3 py-2 border-2 rounded-lg outline-none text-xs sm:text-sm text-[#4a3728] bg-white ${isEditing ? 'border-[#8b7355] cursor-text' : 'border-[#e0d8cf] cursor-default'}`}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-[#4a3728] mb-1">Visibility</label>
-                        <select
-                          value={formData.visibility}
-                          onChange={(e) => { setFormData({ ...formData, visibility: e.target.value as 'public' | 'private' }); setIsEditing(true); }}
-                          disabled={!isEditing}
-                          className={`w-full px-3 py-2 border-2 rounded-lg outline-none text-xs sm:text-sm text-[#4a3728] bg-white ${isEditing ? 'border-[#8b7355]' : 'border-[#e0d8cf] opacity-80'}`}
-                        >
-                          <option value="public">Public</option>
-                          <option value="private">Private</option>
-                        </select>
-                      </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4a3728] mb-1">Category</label>
+                      <select
+                        value={form.category}
+                        onChange={(e) => setField('category', e.target.value)}
+                        className={fieldCls}
+                      >
+                        {categoryOptions.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+                      </select>
                     </div>
+                  </div>
 
-                    <div className="flex items-center justify-between p-2 sm:p-3 bg-[#f6ede8] rounded-lg">
-                      <div className="flex items-center gap-2">
-                        <Camera className="text-[#4a3728]" size={14} />
-                        <div className="text-xs sm:text-sm font-semibold text-[#4a3728]">Camera Required</div>
-                      </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#4a3728] mb-1">Description</label>
+                    <textarea
+                      value={form.description}
+                      onChange={(e) => setField('description', e.target.value)}
+                      rows={2}
+                      className={`${fieldCls} resize-none`}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4a3728] mb-1">Daily Goal (hrs)</label>
+                      <input
+                        type="number" inputMode="numeric" min="1" max="24"
+                        value={form.goalHours}
+                        onChange={(e) => setField('goalHours', e.target.value)}
+                        className={fieldCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4a3728] mb-1">Capacity</label>
+                      <input
+                        type="number" inputMode="numeric" min="5" max="100"
+                        value={form.capacity}
+                        onChange={(e) => setField('capacity', e.target.value)}
+                        className={fieldCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4a3728] mb-1">Visibility</label>
+                      <select
+                        value={form.visibility}
+                        onChange={(e) => setField('visibility', e.target.value)}
+                        className={fieldCls}
+                      >
+                        <option value="public">Public</option>
+                        <option value="private">Private</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between p-2 sm:p-3 bg-[#f6ede8] rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <Camera className="text-[#4a3728]" size={14} />
+                      <div className="text-xs sm:text-sm font-semibold text-[#4a3728]">Camera Required</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setField('cameraRequired', !form.cameraRequired)}
+                      className={`w-10 h-5 sm:w-11 sm:h-6 rounded-full transition-all ${form.cameraRequired ? 'bg-[#8b7355]' : 'bg-gray-300'}`}
+                    >
+                      <div className={`w-3.5 h-3.5 sm:w-4 sm:h-4 bg-white rounded-full transition-all ${form.cameraRequired ? 'translate-x-5 sm:translate-x-6' : 'translate-x-1'}`} />
+                    </button>
+                  </div>
+
+                  {/* Attendance Required toggle */}
+                  <div className="flex items-center justify-between p-2 sm:p-3 bg-[#f6ede8] rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <Award className="text-[#4a3728]" size={14} />
+                      <div className="text-xs sm:text-sm font-semibold text-[#4a3728]">Attendance Required</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setField('attendanceRequired', !form.attendanceRequired)}
+                      className={`w-10 h-5 sm:w-11 sm:h-6 rounded-full transition-all ${form.attendanceRequired ? 'bg-[#8b7355]' : 'bg-gray-300'}`}
+                    >
+                      <div className={`w-3.5 h-3.5 sm:w-4 sm:h-4 bg-white rounded-full transition-all ${form.attendanceRequired ? 'translate-x-5 sm:translate-x-6' : 'translate-x-1'}`} />
+                    </button>
+                  </div>
+
+                  {/* Min Attendance % */}
+                  {form.attendanceRequired && (
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4a3728] mb-1">Min Attendance %</label>
+                      <input
+                        type="number" inputMode="numeric" min="50" max="100"
+                        placeholder="75"
+                        value={form.minAttendancePercent}
+                        onChange={(e) => setField('minAttendancePercent', e.target.value)}
+                        className={fieldCls}
+                      />
+                    </div>
+                  )}
+
+                  {/* Save bar: Save is clickable as soon as any one field changes */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span className="text-xs text-[#6b5847]">
+                      {isDirty ? `${changedKeys.length} unsaved ${changedKeys.length === 1 ? 'change' : 'changes'}` : 'No unsaved changes'}
+                    </span>
+                    <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => { if (isEditing) setFormData({ ...formData, cameraRequired: !formData.cameraRequired }); }}
-                        className={`w-10 h-5 sm:w-11 sm:h-6 rounded-full transition-all ${formData.cameraRequired ? 'bg-[#8b7355]' : 'bg-gray-300'} ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
+                        onClick={handleDiscard}
+                        disabled={!isDirty}
+                        className="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-[#6b5847] hover:bg-[#f6ede8] disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        <div className={`w-3.5 h-3.5 sm:w-4 sm:h-4 bg-white rounded-full transition-all ${formData.cameraRequired ? 'translate-x-5 sm:translate-x-6' : 'translate-x-1'}`} />
+                        Discard
                       </button>
-                    </div>
-
-                    {/* Attendance Required toggle */}
-                    <div className="flex items-center justify-between p-2 sm:p-3 bg-[#f6ede8] rounded-lg">
-                      <div className="flex items-center gap-2">
-                        <Award className="text-[#4a3728]" size={14} />
-                        <div className="text-xs sm:text-sm font-semibold text-[#4a3728]">Attendance Required</div>
-                      </div>
                       <button
                         type="button"
-                        onClick={() => { if (isEditing) setFormData({ ...formData, attendanceRequired: !formData.attendanceRequired }); }}
-                        className={`w-10 h-5 sm:w-11 sm:h-6 rounded-full transition-all ${formData.attendanceRequired ? 'bg-[#8b7355]' : 'bg-gray-300'} ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
+                        onClick={handleSave}
+                        className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#4a3728] hover:bg-[#3a2a1e] text-white flex items-center gap-1.5"
                       >
-                        <div className={`w-3.5 h-3.5 sm:w-4 sm:h-4 bg-white rounded-full transition-all ${formData.attendanceRequired ? 'translate-x-5 sm:translate-x-6' : 'translate-x-1'}`} />
-                      </button>
-                    </div>
-
-                    {/* Min Attendance % */}
-                    {formData.attendanceRequired && (
-                      <div>
-                        <label className="block text-xs font-semibold text-[#4a3728] mb-1">Min Attendance %</label>
-                        <input
-                          type="number" min="50" max="100"
-                          value={formData.minAttendancePercent ?? 75}
-                          onChange={(e) => { setFormData({ ...formData, minAttendancePercent: parseInt(e.target.value) || 75 }); setIsEditing(true); }}
-                          readOnly={!isEditing}
-                          className={`w-full px-3 py-2 border-2 rounded-lg outline-none text-xs sm:text-sm text-[#4a3728] bg-white ${isEditing ? 'border-[#8b7355] cursor-text' : 'border-[#e0d8cf] cursor-default'}`}
-                        />
-                      </div>
-                    )}
-
-                    {/* Private group: approval + invite link */}
-                    {formData.visibility == GroupVisibility.PRIVATE ?
-                      <div className="pt-3 border-t border-[#e0d8cf]">
-                        <label className="block text-xs font-semibold text-[#4a3728] mb-1.5 uppercase tracking-wide">
-                          Invite Link
-                        </label>
-                        <p className="text-xs text-[#6b5847] mb-2">
-                          People who ask to join need your approval (see Join Requests below).
-                          Anyone with an invite link joins instantly, so share it only with people you trust.
-                        </p>
-                        <button
-                          onClick={handleCopyInviteLink}
-                          className="px-3 py-2 bg-[#8b7355] text-white rounded-lg text-xs font-semibold hover:bg-[#6b5847] transition-all"
-                        >
-                          Copy invite link (valid 7 days)
-                        </button>
-                      </div> : ""}
-
-                    {/* Join Requests */}
-                    <div className="pt-3">
-                      <label className="block text-xs font-semibold text-[#4a3728] mb-1.5 uppercase tracking-wide">
-                        Join Requests
-                        {pendingRequests.length > 0 && (
-                          <span className="ml-2 px-1.5 py-0.5 bg-[#8b7355] text-white rounded-full text-[10px]">
-                            {pendingRequests.length}
-                          </span>
-                        )}
-                      </label>
-                      <div className="relative">
-                        <button
-                          onClick={() => {
-                            setShowRequestsDropdown(!showRequestsDropdown);
-                            if (!showRequestsDropdown) {
-                              dispatch(getGroupPendingRequestsThunk({
-                                groupId: (group as any).groupId
-                              }));
-                            }
-                          }}
-                          className="w-full px-3 py-2 border-2 border-[#e0d8cf] rounded-lg text-xs text-[#6b5847] bg-white flex items-center justify-between hover:border-[#8b7355] transition-all"
-                        >
-                          <span>
-                            {pendingRequestsLoading
-                              ? 'Loading...'
-                              : `${pendingRequests.length} pending request${pendingRequests.length !== 1 ? 's' : ''}`
-                            }
-                          </span>
-                          <ChevronDown
-                            size={14}
-                            className={`transition-transform ${showRequestsDropdown ? 'rotate-180' : ''}`}
-                          />
-                        </button>
-
-                        {showRequestsDropdown && (
-                          <div className="absolute top-full left-0 right-0 mt-1 bg-white border-2 border-[#e0d8cf] rounded-lg shadow-lg z-20 max-h-60 overflow-y-auto">
-                            {pendingRequestsLoading ? (
-                              <div className="p-3 text-xs text-[#6b5847] text-center">
-                                Loading requests...
-                              </div>
-                            ) : pendingRequests.length === 0 ? (
-                              <div className="p-3 text-xs text-[#6b5847] text-center italic">
-                                No pending join requests
-                              </div>
-                            ) : (
-                              pendingRequests.map((request) => {
-                                const userInfo = getUserInfo(request.userId);
-                                return (
-                                  <div
-                                    key={request.joinRequestId}
-                                    className="px-3 py-2.5 hover:bg-[#f6ede8] border-b border-[#e0d8cf] last:border-0"
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      {userInfo.avatar ? (
-                                        <img
-                                          src={userInfo.avatar}
-                                          alt={userInfo.name}
-                                          className="w-7 h-7 rounded-full object-cover flex-shrink-0"
-                                        />
-                                      ) : (
-                                        <div className="w-7 h-7 rounded-full bg-[#e0d8cf] flex items-center justify-center text-[10px] font-bold text-[#4a3728] flex-shrink-0">
-                                          {userInfo.name?.slice(0, 2).toUpperCase() ?? 'U'}
-                                        </div>
-                                      )}
-                                      <div className="flex-1 min-w-0">
-                                        <div className="text-xs font-semibold text-[#4a3728] truncate">
-                                          {userInfo.name ?? 'Unknown User'}
-                                        </div>
-                                        {request.message && (
-                                          <div className="text-[10px] text-[#6b5847] truncate italic">
-                                            "{request.message}"
-                                          </div>
-                                        )}
-                                        <div className="text-[10px] text-[#a89080]">
-                                          {new Date(request.createdAt).toLocaleDateString()}
-                                        </div>
-                                      </div>
-                                      <div className="flex gap-1 flex-shrink-0">
-                                        <button
-                                          onClick={() => handleRespondRequest(request.joinRequestId, 'approve')}
-                                          disabled={respondLoading}
-                                          className="w-7 h-7 flex items-center justify-center bg-green-100 hover:bg-green-200 rounded-full text-green-700 disabled:opacity-50 transition-all"
-                                          title="Approve"
-                                        >
-                                          <Check size={12} />
-                                        </button>
-                                        <button
-                                          onClick={() => handleRespondRequest(request.joinRequestId, 'reject')}
-                                          disabled={respondLoading}
-                                          className="w-7 h-7 flex items-center justify-center bg-red-100 hover:bg-red-200 rounded-full text-red-600 disabled:opacity-50 transition-all"
-                                          title="Reject"
-                                        >
-                                          <X size={12} />
-                                        </button>
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              })
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className=" pt-2 border-t border-[#e0d8cf] space-y-2">
-                      {/* Update button — disabled when editing */}
-                      <button
-                        onClick={() => setIsEditing(true)}
-                        disabled={isEditing}
-                        className={`w-full px-4 py-2 sm:py-2.5 rounded-lg font-semibold transition-all flex items-center justify-center gap-2 text-xs sm:text-sm border-2 ${isEditing ? 'border-[#e0d8cf] text-[#b0a090] bg-gray-50 cursor-not-allowed' : 'border-[#8b7355] text-[#8b7355] hover:bg-[#f6ede8]'}`}
-                      >
-                        <Edit size={14} className="sm:w-4 sm:h-4" />
-                        {isEditing ? 'Finish editing first' : 'Edit Group Details'}
-                      </button>
-
-                      <button
-                        onClick={handleDelete}
-                        className="w-full px-4 py-2 sm:py-2.5 bg-[#6b5847] hover:bg-[#4a3728] text-white rounded-lg font-semibold transition-all flex items-center justify-center gap-2 text-xs sm:text-sm"
-                      >
-                        <Trash2 size={14} className="sm:w-4 sm:h-4" /> Delete Group
+                        <CheckCircle size={14} /> Save changes
                       </button>
                     </div>
                   </div>
-                );
-              })()}
+                  {formError && <p className="text-xs font-medium text-red-600">{formError}</p>}
+
+                  {/* Private group: approval + invite link */}
+                  {form.visibility == GroupVisibility.PRIVATE ?
+                    <div className="pt-3 border-t border-[#e0d8cf]">
+                      <label className="block text-xs font-semibold text-[#4a3728] mb-1.5 uppercase tracking-wide">
+                        Invite Link
+                      </label>
+                      <p className="text-xs text-[#6b5847] mb-2">
+                        People who ask to join need your approval (see Join Requests below).
+                        Anyone with an invite link joins instantly, so share it only with people you trust.
+                      </p>
+                      <button
+                        onClick={handleCopyInviteLink}
+                        className="px-3 py-2 bg-[#8b7355] text-white rounded-lg text-xs font-semibold hover:bg-[#6b5847] transition-all"
+                      >
+                        Copy invite link (valid 7 days)
+                      </button>
+                    </div> : ""}
+
+                  {/* Join Requests */}
+                  <div className="pt-3">
+                    <label className="block text-xs font-semibold text-[#4a3728] mb-1.5 uppercase tracking-wide">
+                      Join Requests
+                      {pendingRequests.length > 0 && (
+                        <span className="ml-2 px-1.5 py-0.5 bg-[#8b7355] text-white rounded-full text-[10px]">
+                          {pendingRequests.length}
+                        </span>
+                      )}
+                    </label>
+                    <div className="relative">
+                      <button
+                        onClick={() => {
+                          setShowRequestsDropdown(!showRequestsDropdown);
+                          if (!showRequestsDropdown) {
+                            dispatch(getGroupPendingRequestsThunk({
+                              groupId: (group as any).groupId
+                            }));
+                          }
+                        }}
+                        className="w-full px-3 py-2 border-2 border-[#e0d8cf] rounded-lg text-xs text-[#6b5847] bg-white flex items-center justify-between hover:border-[#8b7355] transition-all"
+                      >
+                        <span>
+                          {pendingRequestsLoading
+                            ? 'Loading...'
+                            : `${pendingRequests.length} pending request${pendingRequests.length !== 1 ? 's' : ''}`
+                          }
+                        </span>
+                        <ChevronDown
+                          size={14}
+                          className={`transition-transform ${showRequestsDropdown ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+
+                      {showRequestsDropdown && (
+                        <div className="absolute top-full left-0 right-0 mt-1 bg-white border-2 border-[#e0d8cf] rounded-lg shadow-lg z-20 max-h-60 overflow-y-auto">
+                          {pendingRequestsLoading ? (
+                            <div className="p-3 text-xs text-[#6b5847] text-center">
+                              Loading requests...
+                            </div>
+                          ) : pendingRequests.length === 0 ? (
+                            <div className="p-3 text-xs text-[#6b5847] text-center italic">
+                              No pending join requests
+                            </div>
+                          ) : (
+                            pendingRequests.map((request) => {
+                              const userInfo = getUserInfo(request.userId);
+                              return (
+                                <div
+                                  key={request.joinRequestId}
+                                  className="px-3 py-2.5 hover:bg-[#f6ede8] border-b border-[#e0d8cf] last:border-0"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    {userInfo.avatar ? (
+                                      <img
+                                        src={userInfo.avatar}
+                                        alt={userInfo.name}
+                                        className="w-7 h-7 rounded-full object-cover flex-shrink-0"
+                                      />
+                                    ) : (
+                                      <div className="w-7 h-7 rounded-full bg-[#e0d8cf] flex items-center justify-center text-[10px] font-bold text-[#4a3728] flex-shrink-0">
+                                        {userInfo.name?.slice(0, 2).toUpperCase() ?? 'U'}
+                                      </div>
+                                    )}
+                                    <div className="flex-1 min-w-0">
+                                      <div className="text-xs font-semibold text-[#4a3728] truncate">
+                                        {userInfo.name ?? 'Unknown User'}
+                                      </div>
+                                      {request.message && (
+                                        <div className="text-[10px] text-[#6b5847] truncate italic">
+                                          "{request.message}"
+                                        </div>
+                                      )}
+                                      <div className="text-[10px] text-[#a89080]">
+                                        {new Date(request.createdAt).toLocaleDateString()}
+                                      </div>
+                                    </div>
+                                    <div className="flex gap-1 flex-shrink-0">
+                                      <button
+                                        onClick={() => handleRespondRequest(request.joinRequestId, 'approve')}
+                                        disabled={respondLoading}
+                                        className="w-7 h-7 flex items-center justify-center bg-green-100 hover:bg-green-200 rounded-full text-green-700 disabled:opacity-50 transition-all"
+                                        title="Approve"
+                                      >
+                                        <Check size={12} />
+                                      </button>
+                                      <button
+                                        onClick={() => handleRespondRequest(request.joinRequestId, 'reject')}
+                                        disabled={respondLoading}
+                                        className="w-7 h-7 flex items-center justify-center bg-red-100 hover:bg-red-200 rounded-full text-red-600 disabled:opacity-50 transition-all"
+                                        title="Reject"
+                                      >
+                                        <X size={12} />
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-[#e0d8cf]">
+                    <button
+                      onClick={handleDelete}
+                      className="w-full px-4 py-2 sm:py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold transition-all flex items-center justify-center gap-2 text-xs sm:text-sm"
+                    >
+                      <Trash2 size={14} className="sm:w-4 sm:h-4" /> Delete Group
+                    </button>
+                  </div>
+                </div>
+              )}
 
             </div>
           </>
@@ -739,101 +772,153 @@ interface GroupCardProps {
   timerStats: any;
   groupStudyTime?: number;
   attendancePercent?: number;
-  onSettingsClick: (group: Group) => void;
+  onEditClick: (group: Group) => void;   // three-dot menu → Edit
+  onDeleteClick: (group: Group) => void; // three-dot menu → Delete
   onSelect: (group: Group) => void;      // card click → details popup
   onOpenClick: (group: Group) => void;   // Open button → confirmation popup
 }
 
-const GroupCard: React.FC<GroupCardProps> = memo(({ userId, group, timerStats, groupStudyTime, attendancePercent, onSettingsClick, onSelect, onOpenClick }) => (
-  <div
-    onClick={() => onSelect(group)}
-    className="bg-white rounded-lg sm:rounded-xl border-2 border-[#e0d8cf] hover:border-[#8b7355] hover:shadow-lg transition-all duration-200 overflow-hidden cursor-pointer">
-    <div className="p-3 sm:p-4 bg-[#f6ede8] border-b border-[#e0d8cf]">
-      <div className="flex items-start justify-between mb-2">
-        <div className="flex-1 min-w-0 pr-2">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h3 className="text-base sm:text-lg font-bold text-[#4a3728] break-words">{group.title}</h3>
-            {isGroupLeader(group, userId) && (
-              <div className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 bg-[#8b7355] rounded-full flex-shrink-0">
-                <Crown size={10} className="sm:w-3 sm:h-3 text-white" />
-                <span className="text-[10px] sm:text-xs font-bold text-white">Creator</span>
-              </div>
-            )}
+const GroupCard: React.FC<GroupCardProps> = memo(({ userId, group, timerStats, groupStudyTime, attendancePercent, onEditClick, onDeleteClick, onSelect, onOpenClick }) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const isLeader = isGroupLeader(group, userId);
+
+  // close the menu on outside click / Escape
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  return (
+    <div
+      onClick={() => onSelect(group)}
+      className="bg-white rounded-lg sm:rounded-xl border-2 border-[#e0d8cf] hover:border-[#8b7355] hover:shadow-lg transition-all duration-200 cursor-pointer">
+      <div className="p-3 sm:p-4 bg-[#f6ede8] border-b border-[#e0d8cf] rounded-t-lg sm:rounded-t-xl">
+        <div className="flex items-start justify-between mb-2">
+          <div className="flex-1 min-w-0 pr-2">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <h3 className="text-base sm:text-lg font-bold text-[#4a3728] break-words">{group.title}</h3>
+              {isLeader && (
+                <div className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 bg-[#8b7355] rounded-full flex-shrink-0">
+                  <Crown size={10} className="sm:w-3 sm:h-3 text-white" />
+                  <span className="text-[10px] sm:text-xs font-bold text-white">Creator</span>
+                </div>
+              )}
+            </div>
+            <p className="text-xs sm:text-sm text-[#6b5847] line-clamp-2">{group.description}</p>
           </div>
-          <p className="text-xs sm:text-sm text-[#6b5847] line-clamp-2">{group.description}</p>
+
+          {/* Three-dot menu (creator only) */}
+          {isLeader && (
+            <div ref={menuRef} className="relative flex-shrink-0">
+              <button
+                type="button"
+                aria-label="Group options"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={(e) => { e.stopPropagation(); setMenuOpen((v) => !v); }}
+                className="p-1.5 rounded-lg text-[#6b5847] hover:bg-[#e0d8cf] transition-colors"
+              >
+                <MoreVertical size={18} />
+              </button>
+              {menuOpen && (
+                <div
+                  role="menu"
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-0 top-9 z-20 w-36 overflow-hidden rounded-lg border border-[#e0d8cf] bg-white py-1 shadow-lg"
+                >
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => { setMenuOpen(false); onEditClick(group); }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
+                  >
+                    <Edit size={14} /> Edit
+                  </button>
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => { setMenuOpen(false); onDeleteClick(group); }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 size={14} /> Delete
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md text-[10px] sm:text-xs font-semibold text-[#4a3728]">{group.category}</span>
+          {group.visibility === 'public' ? (
+            <div className="flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md"><Globe size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" /><span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">Public</span></div>
+          ) : (
+            <div className="flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md"><Lock size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" /><span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">Private</span></div>
+          )}
+          <div className="flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md">
+            {group.cameraRequired ? <Camera size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" /> : <CameraOff size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" />}
+            <span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">Camera {group.cameraRequired ? 'On' : 'Off'}</span>
+          </div>
         </div>
       </div>
-      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-        <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md text-[10px] sm:text-xs font-semibold text-[#4a3728]">{group.category}</span>
-        {group.visibility === 'public' ? (
-          <div className="flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md"><Globe size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" /><span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">Public</span></div>
-        ) : (
-          <div className="flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md"><Lock size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" /><span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">Private</span></div>
-        )}
-        <div className="flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md">
-          {group.cameraRequired ? <Camera size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" /> : <CameraOff size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" />}
-          <span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">Camera {group.cameraRequired ? 'On' : 'Off'}</span>
+      <div className="p-3 sm:p-4 grid grid-cols-4 gap-2 sm:gap-3 border-b border-[#e0d8cf]">
+        {[
+          { Icon: Users, v: group.currentMemberCount ?? group.members ?? 0, l: 'Members' },
+          { Icon: Target, v: `${group.goalHours}h`, l: 'Daily Goal' },
+          { Icon: TrendingUp, v: group.streak ?? '—', l: 'Streak' },
+          { Icon: Award, v: group.rank ? `#${group.rank}` : '—', l: 'Rank' }]
+          .map(({ Icon, v, l }) => (
+            <div key={l} className="text-center">
+              <div className="flex items-center justify-center gap-0.5 sm:gap-1 mb-0.5 sm:mb-1"><Icon size={12} className="sm:w-[14px] sm:h-[14px] text-[#8b7355]" /><span className="text-base sm:text-lg font-bold text-[#4a3728]">{v}</span></div>
+              <span className="text-[10px] sm:text-xs text-[#6b5847]">{l}</span>
+            </div>
+          ))}
+      </div>
+      <div className="px-3 sm:px-4 py-2 sm:py-3 space-y-2 border-b border-[#e0d8cf]">
+        {[
+          { l: 'Study Time', v: groupStudyTime ? `${(groupStudyTime / 3600).toFixed(1)}h` : '—', p: 0 },
+          { l: 'Attendance', v: attendancePercent ? `${attendancePercent.toFixed(1)}%` : '—', p: attendancePercent ?? 0 }
+        ]
+          .map(({ l, v, p }) => (
+            <div key={l}>
+              <div className="flex justify-between items-center mb-1"><span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">{l}</span><span className="text-[10px] sm:text-xs font-bold text-[#8b7355]">{v}</span></div>
+              <div className="w-full bg-[#e0d8cf] rounded-full h-1.5 sm:h-2"><div className="bg-[#8b7355] h-1.5 sm:h-2 rounded-full transition-all" style={{ width: `${p}%` }} /></div>
+            </div>
+          ))}
+      </div>
+      <div className="px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
+        <div className="text-[10px] sm:text-xs text-[#6b5847] flex items-center gap-1">
+          <Clock size={10} className="sm:w-3 sm:h-3 inline flex-shrink-0" />
+          <span className="truncate">
+            {group.lastActive
+              ? `Active ${group.lastActive}`
+              : group.updatedAt
+                ? `Updated ${new Date(group.updatedAt).toLocaleDateString()}`
+                : 'Recently active'
+            }
+          </span>
         </div>
-      </div>
-    </div>
-    <div className="p-3 sm:p-4 grid grid-cols-4 gap-2 sm:gap-3 border-b border-[#e0d8cf]">
-      {[
-        { Icon: Users, v: group.currentMemberCount ?? group.members ?? 0, l: 'Members' },
-        { Icon: Target, v: `${group.goalHours}h`, l: 'Daily Goal' },
-        { Icon: TrendingUp, v: group.streak ?? '—', l: 'Streak' },
-        { Icon: Award, v: group.rank ? `#${group.rank}` : '—', l: 'Rank' }]
-        .map(({ Icon, v, l }) => (
-          <div key={l} className="text-center">
-            <div className="flex items-center justify-center gap-0.5 sm:gap-1 mb-0.5 sm:mb-1"><Icon size={12} className="sm:w-[14px] sm:h-[14px] text-[#8b7355]" /><span className="text-base sm:text-lg font-bold text-[#4a3728]">{v}</span></div>
-            <span className="text-[10px] sm:text-xs text-[#6b5847]">{l}</span>
-          </div>
-        ))}
-    </div>
-    <div className="px-3 sm:px-4 py-2 sm:py-3 space-y-2 border-b border-[#e0d8cf]">
-      {[
-        { l: 'Study Time', v: groupStudyTime ? `${(groupStudyTime / 3600).toFixed(1)}h` : '—', p: 0 },
-        { l: 'Attendance', v: attendancePercent ? `${attendancePercent.toFixed(1)}%` : '—', p: attendancePercent ?? 0 }
-      ]
-        .map(({ l, v, p }) => (
-          <div key={l}>
-            <div className="flex justify-between items-center mb-1"><span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">{l}</span><span className="text-[10px] sm:text-xs font-bold text-[#8b7355]">{v}</span></div>
-            <div className="w-full bg-[#e0d8cf] rounded-full h-1.5 sm:h-2"><div className="bg-[#8b7355] h-1.5 sm:h-2 rounded-full transition-all" style={{ width: `${p}%` }} /></div>
-          </div>
-        ))}
-    </div>
-    <div className="px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
-      <div className="text-[10px] sm:text-xs text-[#6b5847] flex items-center gap-1">
-        <Clock size={10} className="sm:w-3 sm:h-3 inline flex-shrink-0" />
-        <span className="truncate">
-          {group.lastActive
-            ? `Active ${group.lastActive}`
-            : group.updatedAt
-              ? `Updated ${new Date(group.updatedAt).toLocaleDateString()}`
-              : 'Recently active'
-          }
-        </span>
-      </div>
-      <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-        <button
-          onClick={(e) => { e.stopPropagation(); onOpenClick(group); }}
-          className="px-2 sm:px-3 py-1 sm:py-1.5 bg-[#4a3728] hover:bg-[#3a2a1e] text-white rounded-lg text-[10px] sm:text-xs font-semibold transition-all flex items-center gap-1"
-        >
-          Open <ArrowRight size={12} className="sm:w-[14px] sm:h-[14px]" />
-        </button>
-        {/* Manage is only for the group creator; members use the details popup */}
-        {isGroupLeader(group, userId) && (
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
           <button
-            onClick={(e) => { e.stopPropagation(); onSettingsClick(group); }}
-            className="px-2 sm:px-3 py-1 sm:py-1.5 bg-[#f6ede8] hover:bg-[#e0d8cf] text-[#4a3728] rounded-lg text-[10px] sm:text-xs font-semibold transition-all flex items-center gap-1"
+            onClick={(e) => { e.stopPropagation(); onOpenClick(group); }}
+            className="px-2 sm:px-3 py-1 sm:py-1.5 bg-[#4a3728] hover:bg-[#3a2a1e] text-white rounded-lg text-[10px] sm:text-xs font-semibold transition-all flex items-center gap-1"
           >
-            <Settings size={12} className="sm:w-[14px] sm:h-[14px]" />
-            <span className="hidden xs:inline">Manage</span>
+            Open <ArrowRight size={12} className="sm:w-[14px] sm:h-[14px]" />
           </button>
-        )}
+        </div>
       </div>
     </div>
-  </div>
-));
+  );
+});
 
 // ─── Main Page ─────────────────────────────────────────────────
 export default function MyGroups() {
@@ -860,6 +945,9 @@ export default function MyGroups() {
   const [detailsGroup, setDetailsGroup] = useState<any | null>(null); // details popup
   const [confirmGroup, setConfirmGroup] = useState<any | null>(null); // "Open this group?" popup
   const [showMembers, setShowMembers] = useState<boolean>(false);     // members list inside details popup
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null); // "Delete this group?" popup
+  const [deleting, setDeleting] = useState<boolean>(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const handleLeaveGroup = (groupId: string): void => {
     dispatch(leaveGroupThunk(groupId))
@@ -873,6 +961,23 @@ export default function MyGroups() {
       .unwrap()
       .then(() => dispatch(fetchMyGroupsThunk({ force: true })))
       .catch((err) => alert(err));
+  };
+
+  // Delete from the three-dot menu: confirm popup, then delete + refresh
+  const handleConfirmDelete = async (): Promise<void> => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await dispatch(deleteGroupThunk(deleteTarget.groupId)).unwrap();
+      setDeleteTarget(null);
+      if (detailsGroup?.groupId === deleteTarget.groupId) setDetailsGroup(null);
+      dispatch(fetchMyGroupsThunk({ force: true }));
+    } catch (err: any) {
+      setDeleteError(typeof err === 'string' ? err : err?.message || 'Failed to delete group');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleUpdateGroup = (groupId: string, updatedData: Partial<Group>): void => {
@@ -900,21 +1005,29 @@ export default function MyGroups() {
     handleOpenGroup(group.groupId);
   };
 
-  const handleSettingsClick = useCallback((group: Group): void => {
+  // Three-dot menu → Edit opens the management modal on the Settings tab
+  const handleEditClick = useCallback((group: Group): void => {
     setSettingsGroup(group);
+  }, []);
+
+  // Three-dot menu → Delete opens the confirm popup
+  const handleDeleteClick = useCallback((group: Group): void => {
+    setDeleteError(null);
+    setDeleteTarget(group);
   }, []);
 
   // ESC closes the top-most popup first
   useEffect(() => {
-    if (!detailsGroup && !confirmGroup) return;
+    if (!detailsGroup && !confirmGroup && !deleteTarget) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (confirmGroup) setConfirmGroup(null);
+      if (deleteTarget) { if (!deleting) setDeleteTarget(null); }
+      else if (confirmGroup) setConfirmGroup(null);
       else setDetailsGroup(null);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [detailsGroup, confirmGroup]);
+  }, [detailsGroup, confirmGroup, deleteTarget, deleting]);
 
   // Load member/user info so the admin and members' names and avatars are available
   useEffect(() => {
@@ -1045,7 +1158,8 @@ export default function MyGroups() {
                 group={group}
                 timerStats={timerStats}
                 attendancePercent={attendancePercentage?.overallPercentage}
-                onSettingsClick={handleSettingsClick}
+                onEditClick={handleEditClick}
+                onDeleteClick={handleDeleteClick}
                 onSelect={setDetailsGroup}
                 onOpenClick={handleRequestOpen}
                 userId={user?.userId ?? ''}
@@ -1067,6 +1181,7 @@ export default function MyGroups() {
           <SettingsModal
             userId={user.userId}
             isOpen={true}
+            initialTab="settings"
             onClose={() => setSettingsGroup(null)}
             group={settingsGroup}
             onUpdate={handleUpdateGroup}
@@ -1255,6 +1370,47 @@ export default function MyGroups() {
                   className="rounded-lg bg-[#4a3728] px-4 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
                 >
                   Yes, open
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete confirmation popup (from the three-dot menu) */}
+        {deleteTarget && (
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4"
+            onClick={() => { if (!deleting) setDeleteTarget(null); }}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="Confirm delete group"
+              className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-bold text-red-700">Delete this group?</h3>
+              <p className="mt-1 text-sm text-[#6b5847]">
+                <b>{deleteTarget.title}</b> will be permanently deleted for every member,
+                including its attendance and study history. This can&apos;t be undone.
+              </p>
+              {deleteError && <p className="mt-2 text-xs font-medium text-red-600">{deleteError}</p>}
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deleting}
+                  className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8] disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDelete}
+                  disabled={deleting}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                >
+                  {deleting ? 'Deleting…' : 'Delete group'}
                 </button>
               </div>
             </div>

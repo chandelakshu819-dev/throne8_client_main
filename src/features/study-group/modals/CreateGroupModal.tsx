@@ -68,6 +68,20 @@ interface CreateGroupModalProps {
   onGroupCreated?: (formData: FormData, groupLink: string) => void;
 }
 
+// Fields that can show an inline (red) error
+type FieldKey = 'title' | 'description' | 'category' | 'goalHours' | 'capacity';
+type FieldErrors = Partial<Record<FieldKey, string>>;
+
+// Display order + element ids, used to focus the first invalid field
+const FIELD_ORDER: FieldKey[] = ['title', 'description', 'category', 'goalHours', 'capacity'];
+const FIELD_ID: Record<FieldKey, string> = {
+  title: 'cg-title',
+  description: 'cg-desc',
+  category: 'cg-category',
+  goalHours: 'cg-goal',
+  capacity: 'cg-capacity',
+};
+
 // ==========================================
 // NUMBER FIELD HELPERS
 // ==========================================
@@ -91,8 +105,12 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 // SHARED STYLES + SMALL BUILDING BLOCKS
 // ==========================================
 
-const INPUT =
-  'w-full rounded-xl border border-[#d4c4b5] bg-white px-3 py-2.5 text-sm text-[#4a3728] placeholder:text-[#4a3728]/40 focus:border-[#8b7355] focus:outline-none focus:ring-2 focus:ring-[#8b7355]/25';
+const INPUT_BASE =
+  'w-full rounded-xl border px-3 py-2.5 text-sm text-[#4a3728] placeholder:text-[#4a3728]/40 focus:outline-none focus:ring-2';
+const INPUT_OK =
+  'border-[#d4c4b5] bg-white focus:border-[#8b7355] focus:ring-[#8b7355]/25';
+const INPUT_ERR =
+  'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500/25';
 
 const Label = ({
   children,
@@ -108,6 +126,13 @@ const Label = ({
     {hint && <span className="font-normal text-[#8b7355]">{hint}</span>}
   </label>
 );
+
+const FieldError = ({ message }: { message?: string }) =>
+  message ? (
+    <p role="alert" className="mt-1 text-xs font-medium text-red-600">
+      {message}
+    </p>
+  ) : null;
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="space-y-3">
@@ -246,7 +271,8 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   const [copied, setCopied] = useState<boolean>(false);
   const [copiedQR, setCopiedQR] = useState<boolean>(false);
   const { user } = useAuth();
-  const [error, setError] = useState<string>('');
+  const [error, setError] = useState<string>(''); // general (non-field) errors
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [tagInput, setTagInput] = useState<string>('');
   const [shareTab, setShareTab] = useState<'link' | 'qr' | 'social'>('link');
 
@@ -276,6 +302,19 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
 
   const categories = Object.values(GroupCategory);
 
+  // Input class: red when the field has an error
+  const inputCls = (key: FieldKey, extra = ''): string =>
+    `${INPUT_BASE} ${fieldErrors[key] ? INPUT_ERR : INPUT_OK} ${extra}`.trim();
+
+  const clearFieldError = (key: FieldKey): void => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
   // ==========================================
   // EFFECTS
   // ==========================================
@@ -293,17 +332,28 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   // EVENT HANDLERS
   // ==========================================
 
+  const focusFirstInvalid = (errors: FieldErrors): void => {
+    const first = FIELD_ORDER.find((k) => errors[k]);
+    if (!first) return;
+    const el = document.getElementById(FIELD_ID[first]);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      (el as HTMLElement).focus({ preventScroll: true });
+    }
+  };
+
   const handleSubmit = async (): Promise<void> => {
     setError('');
+    setFieldErrors({});
+
+    const errors: FieldErrors = {};
 
     // Number fields can be '' while editing, so validate them before the schema
     if (formData.goalHours === '' || formData.goalHours < GOAL_MIN || formData.goalHours > GOAL_MAX) {
-      setError(`Daily goal must be between ${GOAL_MIN} and ${GOAL_MAX} hours`);
-      return;
+      errors.goalHours = `Enter a number between ${GOAL_MIN} and ${GOAL_MAX}`;
     }
     if (formData.capacity === '' || formData.capacity < CAPACITY_MIN || formData.capacity > CAPACITY_MAX) {
-      setError(`Capacity must be between ${CAPACITY_MIN} and ${CAPACITY_MAX}`);
-      return;
+      errors.capacity = `Enter a number between ${CAPACITY_MIN} and ${CAPACITY_MAX}`;
     }
 
     const result = createGroupSchema.safeParse({
@@ -316,8 +366,23 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       tags: formData.tags,
     });
 
+    let generalError = '';
     if (!result.success) {
-      setError(result.error.errors[0].message);
+      for (const issue of result.error.errors) {
+        const key = issue.path[0] as FieldKey | undefined;
+        if (key && FIELD_ORDER.includes(key)) {
+          // keep the first message per field (our own range messages win)
+          if (!errors[key]) errors[key] = issue.message;
+        } else if (!generalError) {
+          generalError = issue.message;
+        }
+      }
+    }
+
+    if (Object.keys(errors).length > 0 || generalError || !result.success) {
+      setFieldErrors(errors);
+      if (generalError) setError(generalError);
+      focusFirstInvalid(errors);
       return;
     }
 
@@ -403,6 +468,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       attendanceAvg: 75,
     });
     setError('');
+    setFieldErrors({});
     setShareTab('link');
     onClose();
   };
@@ -411,34 +477,48 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   // INPUT HANDLERS
   // ==========================================
 
-  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, title: e.target.value });
+    clearFieldError('title');
+  };
 
-  const handleDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) =>
+  const handleDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setFormData({ ...formData, description: e.target.value });
+    clearFieldError('description');
+  };
 
-  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) =>
+  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setFormData({ ...formData, category: e.target.value as GroupCategory });
+    clearFieldError('category');
+  };
 
   // Fully editable: the field can be emptied and retyped
-  const handleGoalHoursChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+  const handleGoalHoursChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, goalHours: parseNumberInput(e.target.value) });
+    clearFieldError('goalHours');
+  };
 
-  const handleCapacityChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+  const handleCapacityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, capacity: parseNumberInput(e.target.value) });
+    clearFieldError('capacity');
+  };
 
   // Clamp into the allowed range when the user leaves the field
-  const handleGoalHoursBlur = () =>
+  const handleGoalHoursBlur = () => {
     setFormData((f) => ({
       ...f,
       goalHours: f.goalHours === '' ? GOAL_DEFAULT : clamp(f.goalHours, GOAL_MIN, GOAL_MAX),
     }));
+    clearFieldError('goalHours');
+  };
 
-  const handleCapacityBlur = () =>
+  const handleCapacityBlur = () => {
     setFormData((f) => ({
       ...f,
       capacity: f.capacity === '' ? CAPACITY_DEFAULT : clamp(f.capacity, CAPACITY_MIN, CAPACITY_MAX),
     }));
+    clearFieldError('capacity');
+  };
 
   const handleAttendanceAvgChange = (e: React.ChangeEvent<HTMLInputElement>) =>
     setFormData({ ...formData, attendanceAvg: parseInt(e.target.value) });
@@ -811,6 +891,9 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
     },
   ];
 
+  // Footer only shows general errors (server / non-field), field errors are inline
+  const footerError = error || apiError;
+
   return (
     <Shell
       title="Create study group"
@@ -819,9 +902,9 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       onClose={handleClose}
       footer={
         <div className="space-y-2">
-          {(error || apiError) && (
+          {footerError && (
             <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
-              {error || apiError}
+              {footerError}
             </p>
           )}
           <div className="flex gap-2">
@@ -855,8 +938,10 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
               value={formData.title}
               onChange={handleTitleChange}
               placeholder="e.g., Focus JEE Warriors"
-              className={INPUT}
+              aria-invalid={!!fieldErrors.title}
+              className={inputCls('title')}
             />
+            <FieldError message={fieldErrors.title} />
           </div>
 
           <div>
@@ -867,11 +952,16 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
               onChange={handleDescriptionChange}
               placeholder="e.g., Daily 6AM-8AM study sessions. Rules: camera on, no phone."
               rows={3}
-              className={`${INPUT} resize-none`}
+              aria-invalid={!!fieldErrors.description}
+              className={inputCls('description', 'resize-none')}
             />
-            <p className="mt-1.5 text-xs text-[#8b7355]">
-              Tip: mention group rules, target audience, active times and study goals.
-            </p>
+            {fieldErrors.description ? (
+              <FieldError message={fieldErrors.description} />
+            ) : (
+              <p className="mt-1.5 text-xs text-[#8b7355]">
+                Tip: mention group rules, target audience, active times and study goals.
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -881,7 +971,8 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
                 id="cg-category"
                 value={formData.category}
                 onChange={handleCategoryChange}
-                className={INPUT}
+                aria-invalid={!!fieldErrors.category}
+                className={inputCls('category')}
               >
                 <option value="">Select category</option>
                 {categories.map((cat) => (
@@ -890,6 +981,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
                   </option>
                 ))}
               </select>
+              <FieldError message={fieldErrors.category} />
             </div>
 
             <div>
@@ -901,7 +993,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
                 type="text"
                 value={leaderName || 'Loading...'}
                 readOnly
-                className={`${INPUT} cursor-not-allowed bg-[#f6ede8] text-[#6b5847]`}
+                className={`${INPUT_BASE} ${INPUT_OK} cursor-not-allowed !bg-[#f6ede8] text-[#6b5847]`}
               />
             </div>
           </div>
@@ -923,8 +1015,10 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
                 onChange={handleGoalHoursChange}
                 onBlur={handleGoalHoursBlur}
                 placeholder="e.g. 8"
-                className={INPUT}
+                aria-invalid={!!fieldErrors.goalHours}
+                className={inputCls('goalHours')}
               />
+              <FieldError message={fieldErrors.goalHours} />
             </div>
             <div>
               <Label htmlFor="cg-capacity" hint={`${CAPACITY_MIN} to ${CAPACITY_MAX}`}>
@@ -939,8 +1033,10 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
                 onChange={handleCapacityChange}
                 onBlur={handleCapacityBlur}
                 placeholder="e.g. 20"
-                className={INPUT}
+                aria-invalid={!!fieldErrors.capacity}
+                className={inputCls('capacity')}
               />
+              <FieldError message={fieldErrors.capacity} />
             </div>
           </div>
 
@@ -957,7 +1053,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
                 placeholder="e.g. biology, neet"
-                className={`${INPUT} min-w-0 flex-1`}
+                className={`${INPUT_BASE} ${INPUT_OK} min-w-0 flex-1`}
               />
               <button
                 type="button"
