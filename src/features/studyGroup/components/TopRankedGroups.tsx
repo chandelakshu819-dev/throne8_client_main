@@ -50,9 +50,15 @@ const TopRankedCard = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [showOpenConfirm, showDetails]);
 
+  // Goes straight to the group room (no confirmation)
+  const openRoom = () => {
+    router.push(`/study/my-groups/${group.groupId || group.id}`);
+  };
+
+  // Used by the confirmation popup (card button flow)
   const handleConfirmOpen = () => {
     setShowOpenConfirm(false);
-    router.push(`/study/my-groups/${group.groupId || group.id}`);
+    openRoom();
   };
 
   const memberCount = group.currentMemberCount ?? group.members ?? 0;
@@ -414,7 +420,11 @@ const TopRankedCard = ({
                   disabled={isFull && !group.isMember}
                   onClick={() => {
                     setShowDetails(false);
-                    handlePrimaryAction();
+                    if (group.isMember) {
+                      openRoom(); // from the details popup: no confirmation
+                    } else {
+                      onJoinClick(group);
+                    }
                   }}
                   className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e] disabled:cursor-not-allowed disabled:opacity-50"
                 >

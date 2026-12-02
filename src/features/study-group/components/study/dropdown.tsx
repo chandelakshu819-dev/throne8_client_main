@@ -172,9 +172,10 @@ export default function SearchDropdown({
         await dispatch(joinGroupThunk({ groupId: group.groupId }));
     };
 
+    // Stay on the groups page and tell the matching GroupCard to open its details popup
     const handleOpen = (groupId: string) => {
         onClose();
-        router.push(`/study/groups/${groupId}`);
+        router.push(`/study/groups?group=${groupId}`, { scroll: false });
     };
 
     if (!isOpen) return null;
@@ -266,7 +267,7 @@ export default function SearchDropdown({
                             </>
                         )}
 
-                        // ADD in empty state section after popularGroups
+                        {/* ADD in empty state section after popularGroups */}
                         {recommendedGroups.length > 0 && (
                             <>
                                 <SectionLabel

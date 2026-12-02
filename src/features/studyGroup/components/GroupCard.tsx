@@ -1,9 +1,9 @@
 //studygroup/study/groups/components/groupcard.tsx
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Clock, Eye, EyeOff, Camera, CameraOff, TrendingUp, Crown, Users, ChevronDown, X } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 
 import { useAppDispatch, useAppSelector } from '@/core/store/store.hooks';
 import {
@@ -26,6 +26,9 @@ import StudyGroupService from '@/lib/api/studyGroup.service'; // <-- adjust path
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+// Several cards can show the same group; only the first one to claim the URL param opens the popup
+let claimedGroupParam: string | null = null;
+
 interface GroupCardProps {
   // group: Group;
   group: any;
@@ -34,6 +37,12 @@ interface GroupCardProps {
 const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
   const dispatch = useAppDispatch();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const targetGroupId = searchParams.get('group');
+  const cardRef = useRef<HTMLDivElement>(null);
+  const prevShowDetails = useRef(false);
+  const navigatingAway = useRef(false);
   const joinLoading = useAppSelector(selectJoinLoading);
   const joiningGroupId = useAppSelector(selectJoiningGroupId);
   const sendRequestLoading = useAppSelector(selectSendRequestLoading);
@@ -92,10 +101,17 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
     }
   };
 
-  const handleConfirmOpen = () => {
-    setShowOpenConfirm(false);
+  // Goes straight to the group room (no confirmation)
+  const openGroupRoom = () => {
+    navigatingAway.current = true;
     console.log("Navigating to group room for groupId:", group.groupId || group.id);
     router.push(`/study/my-groups/${group.groupId || group.id}`); // Navigate to group room
+  };
+
+  // Used by the confirmation popup (card button flow)
+  const handleConfirmOpen = () => {
+    setShowOpenConfirm(false);
+    openGroupRoom();
   };
 
   const handlePublicJoin = async (groupId: string) => {
@@ -159,6 +175,36 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
     }
   };
 
+  // Reset the claim once the param is gone
+  useEffect(() => {
+    if (!targetGroupId) claimedGroupParam = null;
+  }, [targetGroupId]);
+
+  // Opened from the search dropdown: scroll to this card and show its details
+  useEffect(() => {
+    if (!targetGroupId || !group.groupId || targetGroupId !== group.groupId) return;
+    if (claimedGroupParam === targetGroupId) return;
+    claimedGroupParam = targetGroupId;
+    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    openDetails();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetGroupId, group.groupId]);
+
+  // When the popup closes, clear ?group= so the same group can be opened again
+  useEffect(() => {
+    if (
+      prevShowDetails.current &&
+      !showDetails &&
+      !navigatingAway.current &&
+      targetGroupId &&
+      targetGroupId === group.groupId
+    ) {
+      router.replace(pathname, { scroll: false });
+    }
+    prevShowDetails.current = showDetails;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showDetails]);
+
   const toggleMembersList = async () => {
     const next = !showMembersList;
     setShowMembersList(next);
@@ -216,6 +262,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
   return (
     <>
       <div
+        ref={cardRef}
         role="button"
         tabIndex={0}
         aria-label={`View details of ${group.title}`}
@@ -270,7 +317,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
 
           {/* Avatars + members popup (its own clicks must not open the details popup) */}
           <div className="flex flex-wrap items-center gap-x-2.5">
-            <div onClick={(e) => e.stopPropagation()}>
+            <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
               <MembersButton
                 groupName={group.title}
                 members={previewMembers}
@@ -533,7 +580,11 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
                   disabled={(isFull && !isMember) || isThisGroupJoining}
                   onClick={() => {
                     setShowDetails(false);
-                    handleJoinClick();
+                    if (isMember) {
+                      openGroupRoom(); // from the details popup: no confirmation
+                    } else {
+                      handleJoinClick();
+                    }
                   }}
                   className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e] disabled:cursor-not-allowed disabled:opacity-50"
                 >
