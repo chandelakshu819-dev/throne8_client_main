@@ -637,10 +637,12 @@ export function MembersButton({
         onTouchStart={prefetch}
         aria-haspopup="dialog"
         aria-label={`View ${label}`}
-        className="group -ml-1 flex min-h-[44px] max-w-full items-center rounded-full py-1 pl-1 pr-3 text-left transition hover:bg-[#faf5ef] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4a3426]"
+        className="group -ml-1 flex min-h-[44px] shrink-0 items-center rounded-full py-1 pl-1 pr-3 text-left transition hover:bg-[#faf5ef] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4a3426]"
       >
-        <AvatarStack members={members} total={memberCount} size={avatarSize} />
-        <span className="ml-3 truncate text-sm font-semibold text-[#3a281c] group-hover:underline">
+        <span className="shrink-0">
+          <AvatarStack members={members} total={memberCount} size={avatarSize} />
+        </span>
+        <span className="ml-3 shrink-0 whitespace-nowrap text-sm font-semibold text-[#3a281c] group-hover:underline">
           {label}
         </span>
       </button>
