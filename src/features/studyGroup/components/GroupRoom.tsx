@@ -25,6 +25,7 @@ import {
   Zap,
   Megaphone,
   CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 import {
   fetchGroupByIdThunk,
@@ -511,6 +512,39 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
   const [showChallengeModal, setShowChallengeModal] = useState(false);
   const [showAnnouncementModal, setShowAnnouncementModal] = useState(false);
 
+  // ---- toast popup (replaces browser alert) ----
+  const [toast, setToast] = useState<{
+    message: string;
+    type: "success" | "error";
+  } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const dismissToast = () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(null);
+  };
+
+  const showToast = (
+    message: string,
+    type: "success" | "error" = "success"
+  ) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message, type });
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
+  };
+
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    },
+    []
+  );
+
+  // ---- confirm popup (replaces window.confirm) ----
+  const [confirmAction, setConfirmAction] = useState<
+    "leaveRoom" | "endLiveRoom" | null
+  >(null);
+
   const groupData = useAppSelector(selectSelectedGroup);
   const isLoading = useAppSelector(selectSelectedGroupLoading);
   const rawMembers = useAppSelector(selectGroupMembers);
@@ -553,7 +587,7 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
       dispatch(setLocalCamera(true));
     } catch (e) {
       console.error("Camera error:", e);
-      alert("Camera access failed");
+      showToast("Camera access failed", "error");
       dispatch(setLocalCamera(false));
     }
   };
@@ -799,7 +833,7 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
       leaveWebRTCRoomRef.current?.();
       setShowLiveRoomView(false);
       dispatch(fetchGroupActiveLiveRoomThunk(groupId));
-      if (msg) alert(msg);
+      if (msg) showToast(msg, "error");
     };
 
     const onDisconnect = (reason: string) => {
@@ -916,8 +950,10 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
     }
   };
 
-  const handleLeaveRoom = async (): Promise<void> => {
-    if (window.confirm("Are you sure you want to leave this study session?")) {
+  const handleLeaveRoom = (): void => setConfirmAction("leaveRoom");
+
+  const performLeaveRoom = async (): Promise<void> => {
+    {
       if (isSessionActive && activeSession?.sessionId) {
         try {
           await dispatch(stopTimerThunk(undefined)).unwrap();
@@ -989,8 +1025,9 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
       const stream = await startLocalStream(userCam, userMic);
       if (!stream) {
         await dispatch(endLiveRoomThunk(roomId)).unwrap().catch(() => {});
-        alert(
-          "Could not access your camera/microphone. Allow access in the browser and try again."
+        showToast(
+          "Could not access your camera/microphone. Allow access in the browser and try again.",
+          "error"
         );
         return;
       }
@@ -1000,7 +1037,7 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
       if (!socket?.connected) {
         leaveWebRTCRoom();
         await dispatch(endLiveRoomThunk(roomId)).unwrap().catch(() => {});
-        alert("Socket not connected");
+        showToast("Socket not connected", "error");
         return;
       }
       const joined = await requestWebRTCJoin({
@@ -1011,7 +1048,7 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
       if (joined.status !== "ok") {
         leaveWebRTCRoom();
         await dispatch(endLiveRoomThunk(roomId)).unwrap().catch(() => {});
-        alert(joined.message);
+        showToast(joined.message, "error");
         return;
       }
 
@@ -1076,8 +1113,9 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
       if (!socket?.connected) {
         leaveWebRTCRoom();
         await undoHttpJoin();
-        alert(
-          "Could not reach the live server. Check your connection and try again."
+        showToast(
+          "Could not reach the live server. Check your connection and try again.",
+          "error"
         );
         return;
       }
@@ -1088,13 +1126,13 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
       if (joined.status !== "ok") {
         leaveWebRTCRoom();
         await undoHttpJoin();
-        alert(joined.message);
+        showToast(joined.message, "error");
         return;
       }
 
       setShowLiveRoomView(true);
     } catch (err: any) {
-      alert(err || "Failed to join live room");
+      showToast(typeof err === "string" && err ? err : "Failed to join live room", "error");
       if (groupId) dispatch(fetchGroupActiveLiveRoomThunk(groupId));
     } finally {
       liveRoomJoinInFlight.current = false;
@@ -1138,7 +1176,15 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
 
   const handleEndOrLeaveLiveRoom = async (): Promise<void> => {
     if (!activeLiveRoom) return;
-    if (isLiveHost && !window.confirm("End the live room for everyone?")) return;
+    if (isLiveHost) {
+      setConfirmAction("endLiveRoom");
+      return;
+    }
+    await performEndOrLeaveLiveRoom();
+  };
+
+  const performEndOrLeaveLiveRoom = async (): Promise<void> => {
+    if (!activeLiveRoom) return;
 
     try {
       leaveWebRTCRoom();
@@ -1150,7 +1196,7 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
         await dispatch(leaveLiveRoomThunk(activeLiveRoom.roomId)).unwrap();
       }
     } catch (err: any) {
-      alert(err || "Failed to leave live room");
+      showToast(typeof err === "string" && err ? err : "Failed to leave live room", "error");
     }
   };
 
@@ -1210,9 +1256,9 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
     const text = reminderMessage.trim();
     if (!text) return;
     // TODO: wire to a real "remind inactive members" API
-    alert(`Study reminder sent to all inactive members!\n\n"${text}"`);
     setShowNotificationPopup(false);
     setReminderMessage(DEFAULT_REMINDER_MESSAGE);
+    showToast("Study reminder was sent to all inactive members.");
   };
 
   /* ---------- session timer ---------- */
@@ -2111,6 +2157,101 @@ const GroupRoom: React.FC<GroupRoomProps> = ({ groupId }) => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Confirm popup */}
+      {confirmAction && (
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setConfirmAction(null)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            className="w-full max-w-sm rounded-2xl border border-white/40 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-50">
+                <LogOut size={22} className="text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-[#4a3728]">
+                  {confirmAction === "endLiveRoom"
+                    ? "End live room?"
+                    : "Leave study session?"}
+                </h3>
+                <p className="text-sm text-[#6b5847]">
+                  {confirmAction === "endLiveRoom"
+                    ? "This will end the live room for everyone."
+                    : "Are you sure you want to leave this study session?"}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setConfirmAction(null)}
+                className="flex-1 rounded-lg bg-gray-200 px-4 py-2.5 text-sm font-semibold text-[#4a3728] transition-all hover:bg-gray-300"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  const action = confirmAction;
+                  setConfirmAction(null);
+                  if (action === "endLiveRoom") void performEndOrLeaveLiveRoom();
+                  else void performLeaveRoom();
+                }}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-red-700"
+              >
+                {confirmAction === "endLiveRoom" ? "End room" : "Leave"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast popup */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed left-1/2 top-4 z-[120] flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-xl border px-4 py-3 shadow-xl ${
+            toast.type === "success"
+              ? "border-green-200 bg-green-50"
+              : "border-red-200 bg-red-50"
+          }`}
+        >
+          <span
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+              toast.type === "success" ? "bg-green-600" : "bg-red-600"
+            }`}
+          >
+            {toast.type === "success" ? (
+              <CheckCircle2 size={18} className="text-white" />
+            ) : (
+              <AlertCircle size={18} className="text-white" />
+            )}
+          </span>
+          <p
+            className={`min-w-0 flex-1 text-sm font-semibold ${
+              toast.type === "success" ? "text-green-800" : "text-red-800"
+            }`}
+          >
+            {toast.message}
+          </p>
+          <button
+            onClick={dismissToast}
+            aria-label="Dismiss"
+            className={`shrink-0 rounded-md p-1 ${
+              toast.type === "success"
+                ? "text-green-700 hover:bg-green-100"
+                : "text-red-700 hover:bg-red-100"
+            }`}
+          >
+            <X size={16} />
+          </button>
         </div>
       )}
     </div>,

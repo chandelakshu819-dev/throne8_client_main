@@ -3,7 +3,7 @@ import StudyGroupService from '@/lib/api/studyGroup.service';
 import { createFreshnessGuard, FreshnessArg } from '../../utils/freshness';
 
 const userDashboardGuard = createFreshnessGuard('studyDashboard/fetchUser', {
-  hasData: (state) => state.studyDashboard?.user != null,
+  hasData: (state) => state.studyDashboard?.userDashboard != null,
 });
 const analyticsGuard = createFreshnessGuard('studyDashboard/fetchAnalytics', {
   hasData: (state) => state.studyDashboard?.analytics != null,
@@ -11,11 +11,16 @@ const analyticsGuard = createFreshnessGuard('studyDashboard/fetchAnalytics', {
 const dashboardMyGroupsGuard = createFreshnessGuard('studyDashboard/fetchMyGroups', {
   hasData: (state) => (state.studyDashboard?.myGroups?.length ?? 0) > 0,
 });
+const heatmapGuard = createFreshnessGuard('studyDashboard/fetchHeatmap', {
+  hasData: (state) => state.studyDashboard?.heatmapStatistics != null,
+});
 const statsGuards = new Map<string, ReturnType<typeof createFreshnessGuard>>();
 const getStatsGuard = (period: string) => {
   let g = statsGuards.get(period);
   if (!g) {
-    g = createFreshnessGuard(`studyDashboard/fetchStatistics:${period}`);
+    g = createFreshnessGuard(`studyDashboard/fetchStatistics:${period}`, {
+      hasData: (state) => state.studyDashboard?.statisticsByPeriod?.[period] != null,
+    });
     statsGuards.set(period, g);
   }
   return g;
@@ -67,4 +72,16 @@ export const fetchMyGroupsThunk = createAsyncThunk(
     }
   },
   { condition: dashboardMyGroupsGuard.condition }
+);
+
+export const fetchHeatmapStatisticsThunk = createAsyncThunk(
+  'studyDashboard/fetchHeatmap',
+  async (_: FreshnessArg, { rejectWithValue, getState }) => {
+    try {
+      return await heatmapGuard.track(getState, () => StudyGroupService.getStudyStatistics('90days'));
+    } catch (error: any) {
+      return rejectWithValue(error.message || 'Failed to fetch activity heatmap');
+    }
+  },
+  { condition: heatmapGuard.condition }
 );

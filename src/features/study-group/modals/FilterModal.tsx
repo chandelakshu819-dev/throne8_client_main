@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  X, Globe, Camera, CameraOff, Users, Search,
+  X, Globe, Users, Search,
   TrendingUp, Lock, Loader2, SlidersHorizontal,
-  CheckCircle2,
+  CheckCircle2, Crown, ChevronDown,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/core/store/store.hooks';
 import {
@@ -17,9 +17,10 @@ import {
   selectSearchResultsLoading,
   selectJoiningGroupId,
 } from '@/hooks/studyGroup/features/groups/groupsSlice';
-import { GroupCategory, GroupVisibility } from '@/lib/api/studyGroup.service';
+import { GroupCategory } from '@/lib/api/studyGroup.service';
 import { useRouter } from 'next/navigation';
 import JoinGroupModal from '@/features/study-group/modals/joinGroupModal';
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface FilterState {
@@ -55,99 +56,51 @@ const CATEGORIES = [
   { label: 'Other',        value: GroupCategory.OTHER },
 ];
 
-// ─── Result Card ──────────────────────────────────────────────────────────────
+// ─── Small building blocks ────────────────────────────────────────────────────
 
-const ResultCard = ({
-  group,
-  joiningGroupId,
-  onJoin,
-  onOpen,
+const SectionLabel = ({ children }: { children: React.ReactNode }) => (
+  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#8b7355]">{children}</p>
+);
+
+function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  ariaLabel,
 }: {
-  group:          any;
-  joiningGroupId: string | null;
-  onJoin:         (group: any) => void;
-  onOpen:         (groupId: string) => void;
-}) => {
-  const isJoining  = joiningGroupId === group.groupId;
-  const isMember   = group.isMember ?? false;
-  const spotsLeft  = group.capacity - group.currentMemberCount;
-  const isFull     = spotsLeft <= 0;
-  const fillPct    = Math.min((group.currentMemberCount / group.capacity) * 100, 100);
-
+  value:     T;
+  options:   { label: string; value: T }[];
+  onChange:  (v: T) => void;
+  ariaLabel: string;
+}) {
   return (
-    <div className="group flex items-start gap-3 p-3 rounded-xl hover:bg-[#f6ede8]/60 transition-all duration-150 cursor-pointer border border-transparent hover:border-[#e0d8cf]">
-
-      {/* Avatar */}
-      <div
-        onClick={() => onOpen(group.groupId)}
-        className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#8b7355] to-[#4a3728] flex items-center justify-center flex-shrink-0 shadow-md"
-      >
-        <span className="text-white font-black text-sm">
-          {group.title?.charAt(0)?.toUpperCase() ?? 'G'}
-        </span>
-      </div>
-
-      {/* Info */}
-      <div className="flex-1 min-w-0" onClick={() => onOpen(group.groupId)}>
-        <div className="flex items-center gap-1.5 mb-0.5">
-          <p className="text-sm font-bold text-[#1a0f0a] truncate leading-tight">
-            {group.title}
-          </p>
-          {group.visibility === 'private'
-            ? <Lock className="w-3 h-3 text-[#8b7355] flex-shrink-0" />
-            : <Globe className="w-3 h-3 text-[#8b7355] flex-shrink-0" />
-          }
-        </div>
-
-        <div className="flex items-center gap-1.5 mb-2">
-          <span className="text-xs font-semibold text-[#5a3e2b] bg-[#f0e4d8] px-1.5 py-0.5 rounded-full">
-            {group.category}
-          </span>
-          <span className="text-xs text-[#6b5847] font-medium">
-            {group.currentMemberCount}/{group.capacity}
-          </span>
-          {!isFull
-            ? <span className="text-xs text-green-700 font-semibold">{spotsLeft} left</span>
-            : <span className="text-xs text-red-500 font-semibold">Full</span>
-          }
-        </div>
-
-        {/* Capacity bar */}
-        <div className="w-full h-1 bg-[#e0d8cf] rounded-full overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#8b7355] to-[#4a3728] transition-all duration-300"
-            style={{ width: `${fillPct}%` }}
-          />
-        </div>
-      </div>
-
-      {/* Button */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          isMember ? onOpen(group.groupId) : onJoin(group);
-        }}
-        disabled={(isFull && !isMember) || isJoining}
-        className={`flex-shrink-0 self-center px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
-          isFull && !isMember
-            ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-            : isMember
-            ? 'bg-green-50 text-green-700 border border-green-200 hover:bg-green-100'
-            : 'bg-gradient-to-r from-[#8b7355] to-[#6b5847] text-white hover:from-[#6b5847] hover:to-[#4a3728] shadow-sm'
-        }`}
-      >
-        {isJoining
-          ? <Loader2 className="w-3 h-3 animate-spin" />
-          : isMember
-          ? <span className="flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />Open</span>
-          : isFull ? 'Full' : 'Join'
-        }
-      </button>
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-[#f3ece4] p-1"
+    >
+      {options.map(o => {
+        const selected = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(o.value)}
+            className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
+              selected
+                ? 'bg-white text-[#4a3728] shadow-sm'
+                : 'text-[#6b5847] hover:text-[#4a3728]'
+            }`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
-};
-
-// ─── Toggle Row ───────────────────────────────────────────────────────────────
+}
 
 const ToggleRow = ({
   icon,
@@ -160,37 +113,149 @@ const ToggleRow = ({
   active:   boolean;
   onToggle: () => void;
 }) => (
-  <div className="flex items-center justify-between py-2.5 px-3 rounded-xl hover:bg-[#f6ede8]/50 transition-colors">
-    <div className="flex items-center gap-2">
+  <button
+    type="button"
+    role="switch"
+    aria-checked={active}
+    onClick={onToggle}
+    className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-[#f6ede8]/70"
+  >
+    <span className="flex items-center gap-2 text-sm font-medium text-[#4a3728]">
       {icon}
-      <span className="text-sm font-semibold text-[#2a1810]">{label}</span>
-    </div>
-    <button
-      onClick={onToggle}
-      className={`w-10 h-5 rounded-full transition-all duration-200 relative ${
-        active ? 'bg-[#8b7355]' : 'bg-[#d4c4b8]'
+      {label}
+    </span>
+    <span
+      className={`relative h-5 w-9 flex-shrink-0 rounded-full transition ${
+        active ? 'bg-[#6b4e3d]' : 'bg-[#d4c4b8]'
       }`}
     >
-      <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all duration-200 ${
-        active ? 'left-5' : 'left-0.5'
-      }`} />
-    </button>
+      <span
+        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+          active ? 'left-[18px]' : 'left-0.5'
+        }`}
+      />
+    </span>
+  </button>
+);
+
+// Label/value pair used in the details popup grid
+const Detail = ({ label, value }: { label: string; value: React.ReactNode }) => (
+  <div>
+    <dt className="text-[#8b7355]">{label}</dt>
+    <dd className="font-semibold text-[#2a1810]">{value}</dd>
   </div>
 );
+
+// ─── Result Card ──────────────────────────────────────────────────────────────
+
+const ResultCard = ({
+  group,
+  joiningGroupId,
+  onJoin,
+  onOpen,
+  onSelect,
+}: {
+  group:          any;
+  joiningGroupId: string | null;
+  onJoin:         (group: any) => void;
+  onOpen:         (group: any) => void;   // Open button → confirmation popup
+  onSelect:       (group: any) => void;   // Row click → details
+}) => {
+  const isJoining  = joiningGroupId === group.groupId;
+  const isMember   = group.isMember ?? false;
+  const spotsLeft  = group.capacity - group.currentMemberCount;
+  const isFull     = spotsLeft <= 0;
+  const fillPct    = Math.min((group.currentMemberCount / group.capacity) * 100, 100);
+
+  return (
+    <div
+      // Every row opens its details
+      onClick={() => onSelect(group)}
+      className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#ece3da] bg-white p-3 transition hover:border-[#d4c4b5] hover:shadow-sm"
+    >
+      {/* Avatar */}
+      <div className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#8b7355] to-[#4a3728] shadow-sm">
+        <span className="text-sm font-black text-white">
+          {group.title?.charAt(0)?.toUpperCase() ?? 'G'}
+        </span>
+      </div>
+
+      {/* Info */}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <p className="truncate text-sm font-bold leading-tight text-[#2a1810]">{group.title}</p>
+          {group.visibility === 'private'
+            ? <Lock className="h-3 w-3 flex-shrink-0 text-[#8b7355]" aria-label="Private" />
+            : <Globe className="h-3 w-3 flex-shrink-0 text-[#8b7355]" aria-label="Public" />
+          }
+        </div>
+
+        <p className="mt-0.5 truncate text-xs text-[#6b5847]">
+          {group.category}
+          <span className="mx-1.5 text-[#c4b5a5]">·</span>
+          {group.currentMemberCount}/{group.capacity} members
+          <span className="mx-1.5 text-[#c4b5a5]">·</span>
+          {isFull
+            ? <span className="font-semibold text-red-500">Full</span>
+            : <span className="font-semibold text-green-700">{spotsLeft} left</span>
+          }
+        </p>
+
+        {/* Capacity bar */}
+        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#ece3da]">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#8b7355] to-[#4a3728] transition-all duration-300"
+            style={{ width: `${fillPct}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Action */}
+      <button
+        onClick={(e) => {
+          e.stopPropagation(); // don't also trigger the row's details click
+          isMember ? onOpen(group) : onJoin(group);
+        }}
+        disabled={(isFull && !isMember) || isJoining}
+        className={`inline-flex w-20 flex-shrink-0 items-center justify-center rounded-lg py-1.5 text-xs font-bold transition ${
+          isFull && !isMember
+            ? 'cursor-not-allowed bg-gray-100 text-gray-400'
+            : isMember
+            ? 'border border-[#d4c4b5] bg-white text-[#4a3728] hover:bg-[#f6ede8]'
+            : 'bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] text-white shadow-sm hover:from-[#6b4e3d] hover:to-[#8b6f47]'
+        }`}
+      >
+        {isJoining
+          ? <Loader2 className="h-3 w-3 animate-spin" />
+          : isMember
+          ? <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3" />Open</span>
+          : isFull ? 'Full' : 'Join'
+        }
+      </button>
+    </div>
+  );
+};
 
 // ─── Main Modal ───────────────────────────────────────────────────────────────
 
 const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) => {
   const dispatch      = useAppDispatch();
   const router        = useRouter();
-  const debounceRef   = useRef<NodeJS.Timeout>();
+  const debounceRef   = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const searchResults  = useAppSelector(selectSearchResults);
   const searchLoading  = useAppSelector(selectSearchResultsLoading);
   const joiningGroupId = useAppSelector(selectJoiningGroupId);
 
-  const [filters, setFilters]         = useState<FilterState>(EMPTY_FILTERS);
+  const [filters, setFilters]               = useState<FilterState>(EMPTY_FILTERS);
   const [joinModalGroup, setJoinModalGroup] = useState<any | null>(null);
+  const [showFilters, setShowFilters]       = useState(false); // mobile only
+  const [detailsGroup, setDetailsGroup]     = useState<any | null>(null); // details popup
+  const [confirmGroup, setConfirmGroup]     = useState<any | null>(null); // "Open this group?" popup
+  const [showMembers, setShowMembers]       = useState(false); // "View members" accordion
+
+  // Collapse the members list whenever a different group is opened
+  useEffect(() => { setShowMembers(false); }, [detailsGroup]);
 
   // ── Run search whenever filters change ──
   const runSearch = useCallback((f: FilterState) => {
@@ -212,6 +277,8 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   useEffect(() => {
     if (isOpen) {
       setFilters(EMPTY_FILTERS);
+      setDetailsGroup(null);
+      setConfirmGroup(null);
       dispatch(searchGroupsThunk({ limit: 30 }));
     }
   }, [isOpen, dispatch]);
@@ -221,12 +288,17 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     if (isOpen) runSearch(filters);
   }, [filters, isOpen, runSearch]);
 
-  // ESC to close
+  // ESC closes the top-most layer first
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (confirmGroup)      setConfirmGroup(null);
+      else if (detailsGroup) setDetailsGroup(null);
+      else                   onClose();
+    };
     if (isOpen) window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, confirmGroup, detailsGroup]);
 
   const toggleCategory = (val: string) => {
     setFilters(prev => ({
@@ -256,9 +328,20 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     }
   };
 
-  const handleOpen = (groupId: string) => {
+  // Step 1: "Open" clicked → ask for confirmation first
+  const handleOpen = (group: any) => {
+    setConfirmGroup(group);
+  };
+
+  // Step 2: confirmed → open the meet window
+  const handleConfirmOpen = () => {
+    const group = confirmGroup;
+    if (!group) return;
+    setConfirmGroup(null);
+    setDetailsGroup(null);
     onClose();
-    router.push(`/study/groups/${groupId}`);
+    // 👉 Replace this line with whatever your group cards run to open the meet window
+    router.push(`/study/my-groups/${group.groupId}`);
   };
 
   const handleReset = () => setFilters(EMPTY_FILTERS);
@@ -273,7 +356,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     filters.visibility !== 'all',
     filters.cameraRequired !== 'all',
     filters.attendanceRequired !== 'all',
-    filters.availability !== 'available',
+    filters.availability === 'available',
   ].filter(Boolean).length;
 
   if (!isOpen) return null;
@@ -282,115 +365,108 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50"
+        className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
         onClick={onClose}
       />
 
       {/* Modal */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-[#e0d8cf]">
+      <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filter groups"
+          className="pointer-events-auto flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#ece3da] bg-white shadow-2xl"
+        >
 
           {/* ── Header ── */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-[#e0d8cf] bg-gradient-to-r from-[#f6ede8] to-white flex-shrink-0">
+          <div className="flex flex-shrink-0 items-center justify-between border-b border-[#ece3da] px-5 py-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8b7355] to-[#4a3728] flex items-center justify-center">
-                <SlidersHorizontal className="w-4 h-4 text-white" />
+              <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#6b4e3d] to-[#4a3728]">
+                <SlidersHorizontal className="h-4 w-4 text-white" />
               </div>
               <div>
-                <h2 className="text-lg font-black text-[#1a0f0a]">Filter Groups</h2>
-                <p className="text-xs text-[#6b5847]">
-                  {searchLoading
-                    ? 'Searching...'
-                    : `${searchResults.length} groups found`
-                  }
-                </p>
+                <h2 className="text-lg font-bold leading-tight text-[#2a1810]">Filter Groups</h2>
+                <p className="text-xs text-[#8b7355]">Find a study group that fits you</p>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-xl flex items-center justify-center text-[#8b7355] hover:bg-[#f6ede8] transition-colors"
+              aria-label="Close"
+              className="grid h-8 w-8 place-items-center rounded-lg text-[#8b7355] transition hover:bg-[#f6ede8]"
             >
               <X size={18} />
             </button>
           </div>
 
           {/* ── Body ── */}
-          <div className="flex flex-1 min-h-0">
+          <div className="flex min-h-0 flex-1 flex-col md:flex-row">
 
-            {/* Left — Filters */}
-            <div className="w-64 flex-shrink-0 border-r border-[#e0d8cf] flex flex-col overflow-y-auto bg-[#fdf9f6]">
-              <div className="p-4 space-y-5">
-
-                {/* Category */}
-                <div>
-                  <p className="text-xs font-black text-[#8b7355] uppercase tracking-widest mb-2">
-                    Category
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CATEGORIES.map(cat => (
+            {/* Left: filters (always visible on desktop, toggled on mobile) */}
+            <div
+              className={`${showFilters ? 'flex' : 'hidden'} max-h-[50%] w-full flex-shrink-0 flex-col gap-5 overflow-y-auto border-b border-[#ece3da] bg-[#fdf9f6] p-4 md:flex md:max-h-none md:w-64 md:border-b-0 md:border-r`}
+            >
+              {/* Category */}
+              <div>
+                <SectionLabel>Category</SectionLabel>
+                <div className="flex flex-wrap gap-1.5">
+                  {CATEGORIES.map(cat => {
+                    const selected = filters.categories.includes(cat.value);
+                    return (
                       <button
                         key={cat.value}
+                        type="button"
+                        aria-pressed={selected}
                         onClick={() => toggleCategory(cat.value)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                          filters.categories.includes(cat.value)
-                            ? 'bg-[#8b7355] text-white shadow-sm'
-                            : 'bg-white text-[#4a3728] border border-[#e0d8cf] hover:border-[#8b7355]'
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                          selected
+                            ? 'bg-[#4a3728] text-white shadow-sm'
+                            : 'border border-[#e0d8cf] bg-white text-[#4a3728] hover:border-[#8b7355]'
                         }`}
                       >
                         {cat.label}
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
+              </div>
 
-                {/* Visibility */}
-                <div>
-                  <p className="text-xs font-black text-[#8b7355] uppercase tracking-widest mb-2">
-                    Visibility
-                  </p>
-                  <div className="flex gap-1.5">
-                    {(['all', 'public', 'private'] as const).map(v => (
-                      <button
-                        key={v}
-                        onClick={() => setFilters(p => ({ ...p, visibility: v }))}
-                        className={`flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
-                          filters.visibility === v
-                            ? 'bg-[#8b7355] text-white'
-                            : 'bg-white text-[#4a3728] border border-[#e0d8cf] hover:border-[#8b7355]'
-                        }`}
-                      >
-                        {v}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              {/* Visibility */}
+              <div>
+                <SectionLabel>Visibility</SectionLabel>
+                <Segmented
+                  ariaLabel="Visibility"
+                  value={filters.visibility}
+                  onChange={v => setFilters(p => ({ ...p, visibility: v }))}
+                  options={[
+                    { label: 'All',     value: 'all' },
+                    { label: 'Public',  value: 'public' },
+                    { label: 'Private', value: 'private' },
+                  ]}
+                />
+              </div>
 
-                {/* Toggles */}
-                <div>
-                  <p className="text-xs font-black text-[#8b7355] uppercase tracking-widest mb-1">
-                    Options
-                  </p>
+              {/* Camera */}
+              <div>
+                <SectionLabel>Camera</SectionLabel>
+                <Segmented
+                  ariaLabel="Camera"
+                  value={filters.cameraRequired}
+                  onChange={v => setFilters(p => ({ ...p, cameraRequired: v }))}
+                  options={[
+                    { label: 'Any', value: 'all' },
+                    { label: 'On',  value: 'yes' },
+                    { label: 'Off', value: 'no' },
+                  ]}
+                />
+              </div>
+
+              {/* More options */}
+              <div>
+                <SectionLabel>More options</SectionLabel>
+                <div className="-mx-2 space-y-0.5">
                   <ToggleRow
-                    icon={<Camera className="w-4 h-4 text-[#8b7355]" />}
-                    label="Camera On"
-                    active={filters.cameraRequired === 'yes'}
-                    onToggle={() => setFilters(p => ({
-                      ...p,
-                      cameraRequired: p.cameraRequired === 'yes' ? 'all' : 'yes',
-                    }))}
-                  />
-                  <ToggleRow
-                    icon={<CameraOff className="w-4 h-4 text-[#8b7355]" />}
-                    label="Camera Off"
-                    active={filters.cameraRequired === 'no'}
-                    onToggle={() => setFilters(p => ({
-                      ...p,
-                      cameraRequired: p.cameraRequired === 'no' ? 'all' : 'no',
-                    }))}
-                  />
-                  <ToggleRow
-                    icon={<TrendingUp className="w-4 h-4 text-[#8b7355]" />}
-                    label="Attendance Req."
+                    icon={<TrendingUp className="h-4 w-4 text-[#8b7355]" />}
+                    label="Attendance required"
                     active={filters.attendanceRequired === 'yes'}
                     onToggle={() => setFilters(p => ({
                       ...p,
@@ -398,8 +474,8 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                     }))}
                   />
                   <ToggleRow
-                    icon={<Users className="w-4 h-4 text-[#8b7355]" />}
-                    label="Has Open Slots"
+                    icon={<Users className="h-4 w-4 text-[#8b7355]" />}
+                    label="Has open slots"
                     active={filters.availability === 'available'}
                     onToggle={() => setFilters(p => ({
                       ...p,
@@ -408,75 +484,73 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                   />
                 </div>
               </div>
-
-              {/* Reset / Apply */}
-              <div className="mt-auto p-4 border-t border-[#e0d8cf] flex gap-2">
-                <button
-                  onClick={handleReset}
-                  className="flex-1 py-2 rounded-xl text-sm font-bold text-[#4a3728] border-2 border-[#e0d8cf] hover:border-[#8b7355] hover:bg-[#f6ede8] transition-all"
-                >
-                  Reset
-                </button>
-                <button
-                  onClick={handleApply}
-                  className="flex-1 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[#8b7355] to-[#6b5847] hover:from-[#6b5847] hover:to-[#4a3728] shadow-md transition-all"
-                >
-                  Apply
-                  {activeFilterCount > 0 && (
-                    <span className="ml-1.5 bg-white/30 px-1.5 rounded-full text-xs">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </button>
-              </div>
             </div>
 
-            {/* Right — Results */}
-            <div className="flex-1 flex flex-col min-w-0">
+            {/* Right: results */}
+            <div className="flex min-w-0 flex-1 flex-col">
 
-              {/* Results header */}
-              <div className="px-4 py-3 border-b border-[#e0d8cf] flex items-center gap-2 bg-white flex-shrink-0">
-                <Search className="w-4 h-4 text-[#8b7355]" />
-                <span className="text-sm font-bold text-[#2a1810]">
+              {/* Toolbar */}
+              <div className="flex flex-shrink-0 items-center justify-between gap-2 px-4 py-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#2a1810]">
+                  <Search className="h-4 w-4 text-[#8b7355]" />
                   {searchLoading
                     ? 'Finding groups...'
-                    : searchResults.length === 0
-                    ? 'No groups match your filters'
-                    : `${searchResults.length} groups found`
+                    : `${searchResults.length} ${searchResults.length === 1 ? 'group' : 'groups'}`
                   }
-                </span>
-                {searchLoading && <Loader2 className="w-4 h-4 animate-spin text-[#8b7355] ml-auto" />}
+                  {searchLoading && <Loader2 className="h-4 w-4 animate-spin text-[#8b7355]" />}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {activeFilterCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="text-xs font-semibold text-[#8b7355] underline-offset-2 hover:underline"
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowFilters(s => !s)}
+                    aria-expanded={showFilters}
+                    className="flex items-center gap-1.5 rounded-lg border border-[#d4c4b5] px-3 py-1.5 text-xs font-semibold text-[#4a3728] transition hover:bg-[#f6ede8] md:hidden"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+                  </button>
+                </div>
               </div>
 
               {/* Results list */}
-              <div className="flex-1 overflow-y-auto p-3">
+              <div className="min-h-[200px] flex-1 overflow-y-auto px-4 pb-4">
                 {searchLoading && (
                   <div className="flex items-center justify-center py-16">
                     <div className="flex flex-col items-center gap-3">
-                      <Loader2 className="w-8 h-8 animate-spin text-[#8b7355]" />
-                      <p className="text-sm text-[#6b5847] font-medium">Searching groups...</p>
+                      <Loader2 className="h-8 w-8 animate-spin text-[#8b7355]" />
+                      <p className="text-sm font-medium text-[#6b5847]">Searching groups...</p>
                     </div>
                   </div>
                 )}
 
                 {!searchLoading && searchResults.length === 0 && (
-                  <div className="flex items-center justify-center py-16">
-                    <div className="text-center">
-                      <Search className="w-10 h-10 mx-auto mb-3 text-[#d4c4b8]" />
-                      <p className="text-sm font-bold text-[#2a1810]">No groups found</p>
-                      <p className="text-xs text-[#8b7355] mt-1">Try adjusting your filters</p>
-                      <button
-                        onClick={handleReset}
-                        className="mt-3 text-xs font-semibold text-[#8b7355] underline"
-                      >
-                        Reset all filters
-                      </button>
+                  <div className="flex flex-col items-center py-16 text-center">
+                    <div className="mb-3 grid h-14 w-14 place-items-center rounded-full bg-[#f3ece4]">
+                      <Search className="h-6 w-6 text-[#8b7355]" />
                     </div>
+                    <p className="text-sm font-bold text-[#2a1810]">No groups found</p>
+                    <p className="mt-1 text-xs text-[#8b7355]">Try adjusting your filters</p>
+                    <button
+                      onClick={handleReset}
+                      className="mt-3 text-xs font-semibold text-[#6b4e3d] underline"
+                    >
+                      Reset all filters
+                    </button>
                   </div>
                 )}
 
                 {!searchLoading && searchResults.length > 0 && (
-                  <div className="space-y-1">
+                  <div className="space-y-2">
                     {searchResults.map(group => (
                       <ResultCard
                         key={group.groupId}
@@ -484,12 +558,30 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                         joiningGroupId={joiningGroupId}
                         onJoin={handleJoin}
                         onOpen={handleOpen}
+                        onSelect={setDetailsGroup}
                       />
                     ))}
                   </div>
                 )}
               </div>
             </div>
+          </div>
+
+          {/* ── Footer ── */}
+          <div className="flex flex-shrink-0 items-center justify-between gap-3 border-t border-[#ece3da] bg-white px-5 py-3">
+            <button
+              onClick={handleReset}
+              disabled={activeFilterCount === 0}
+              className="rounded-lg px-3 py-2 text-sm font-semibold text-[#4a3728] transition hover:bg-[#f6ede8] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+            >
+              Reset
+            </button>
+            <button
+              onClick={handleApply}
+              className="rounded-xl bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] px-6 py-2 text-sm font-bold text-white shadow-md transition hover:from-[#6b4e3d] hover:to-[#8b6f47]"
+            >
+              Done
+            </button>
           </div>
         </div>
       </div>
@@ -503,304 +595,182 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
           isLoading={joiningGroupId === joinModalGroup?.groupId}
         />
       )}
+
+      {/* ── Group details popup (matches My Groups card) ── */}
+      {detailsGroup && (() => {
+        const g = detailsGroup;
+        // ⚠️ Adjust these to your API field names
+        const admin       = g.admin ?? g.leader ?? g.owner ?? null;
+        const adminName   = admin?.name ?? g.adminName ?? g.leaderName ?? 'Unknown';
+        const adminAvatar = admin?.avatarUrl ?? admin?.profilePicture ?? g.adminAvatar;
+        const members: any[] = g.members ?? [];
+        const dailyGoal   = g.dailyGoalHours ?? g.dailyGoal;
+        const minAtt      = g.minAttendance ?? g.attendanceThreshold;
+
+        return (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+            onClick={() => setDetailsGroup(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Group details"
+              className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Title */}
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-lg font-bold text-[#2a1810]">{g.title}</h3>
+                <button
+                  onClick={() => setDetailsGroup(null)}
+                  aria-label="Close details"
+                  className="grid h-8 w-8 flex-shrink-0 place-items-center rounded-lg text-[#6b5847] transition hover:bg-[#f6ede8]"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Description */}
+              {g.description && (
+                <p className="mt-3 text-sm leading-relaxed text-[#6b5847]">{g.description}</p>
+              )}
+
+              {/* Admin card */}
+              <div className="mt-4 flex items-center justify-between rounded-xl border border-[#ece3da] bg-white px-3 py-3">
+                <div className="flex items-center gap-3">
+                  {adminAvatar ? (
+                    <img src={adminAvatar} alt={adminName} className="h-10 w-10 rounded-full object-cover" />
+                  ) : (
+                    <div className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-[#8b7355] to-[#4a3728] text-sm font-bold text-white">
+                      {adminName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-[#8b7355]">Admin</p>
+                    <p className="text-sm font-bold text-[#2a1810]">{adminName}</p>
+                  </div>
+                </div>
+                <Crown className="h-4 w-4 text-[#6b4e3d]" />
+              </div>
+
+              {/* Details grid */}
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 rounded-xl bg-[#f8eeea] p-4 text-xs">
+                <Detail label="Category"   value={g.categoryLabel ?? g.category} />
+                <Detail label="Visibility" value={<span className="capitalize">{g.visibility}</span>} />
+                <Detail label="Members"    value={`${g.currentMemberCount}/${g.capacity}`} />
+                <Detail label="Daily Goal" value={dailyGoal ? `${dailyGoal}h` : '—'} />
+                <Detail label="Camera"     value={g.cameraRequired ? 'Required' : 'Optional'} />
+                <Detail
+                  label="Attendance"
+                  value={g.attendanceRequired
+                    ? `Required${minAtt ? ` (≥${minAtt}%)` : ''}`
+                    : 'Optional'}
+                />
+                <Detail label="Streak" value={g.streak ?? '—'} />
+                <Detail label="Rank"   value={g.rank ?? '—'} />
+              </dl>
+
+              {/* View members */}
+              <div className="mt-4 rounded-xl border border-[#ece3da]">
+                <button
+                  type="button"
+                  onClick={() => setShowMembers(s => !s)}
+                  aria-expanded={showMembers}
+                  className="flex w-full items-center justify-between px-3 py-3 text-sm font-semibold text-[#2a1810]"
+                >
+                  <span className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-[#6b5847]" />
+                    View members ({g.currentMemberCount})
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-[#6b5847] transition-transform ${showMembers ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {showMembers && (
+                  <ul className="max-h-48 space-y-2 overflow-y-auto border-t border-[#ece3da] px-3 py-3">
+                    {members.length === 0 ? (
+                      <li className="text-xs text-[#8b7355]">Member list isn’t available.</li>
+                    ) : members.map((m, i) => (
+                      <li key={m.userId ?? i} className="flex items-center gap-2 text-sm text-[#2a1810]">
+                        <div className="grid h-7 w-7 place-items-center rounded-full bg-[#f3ece4] text-xs font-bold text-[#4a3728]">
+                          {(m.name ?? 'U').charAt(0).toUpperCase()}
+                        </div>
+                        {m.name}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {/* Actions */}
+              <div className="mt-5 flex justify-end gap-2">
+                {/* {g.isMember ? (
+                  <button
+                    onClick={() => handleOpen(g)}
+                    className="rounded-lg border border-[#d4c4b5] px-5 py-2 text-sm font-bold text-[#4a3728] hover:bg-[#f6ede8]"
+                  >
+                    Open
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => { setDetailsGroup(null); handleJoin(g); }}
+                    disabled={g.capacity - g.currentMemberCount <= 0}
+                    className="rounded-lg border border-[#d4c4b5] px-5 py-2 text-sm font-bold text-[#4a3728] hover:bg-[#f6ede8] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Join
+                  </button>
+                )} */}
+                <button
+                  onClick={() => setDetailsGroup(null)}
+                  className="rounded-lg bg-[#4a3728] px-6 py-2 text-sm font-bold text-white shadow-sm hover:bg-[#6b4e3d]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── Open confirmation popup ── */}
+      {confirmGroup && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setConfirmGroup(null)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Confirm open group"
+            className="w-full max-w-sm rounded-2xl border border-[#ece3da] bg-white p-5 shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-[#2a1810]">Open this group?</h3>
+            <p className="mt-1 text-sm text-[#6b5847]">
+              You're about to enter the meet for <b>{confirmGroup.title}</b>.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setConfirmGroup(null)}
+                className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmOpen}
+                className="rounded-lg bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] px-4 py-2 text-sm font-bold text-white shadow-sm"
+              >
+                Yes, open
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };
 
 export default FilterModal;
 export type { FilterState, FilterModalProps };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// // FilterModal.tsx - Next.js TypeScript Version
-
-// // Import React and hooks (React import is optional in Next.js 13+)
-// import React, { useState } from 'react';
-
-// // Import icons from lucide-react (common icon library for Next.js)
-// import { X, Globe, Camera, CameraOff, Users } from 'lucide-react';
-
-// // ==========================================
-// // TYPE DEFINITIONS (KEY DIFFERENCE #1)
-// // ==========================================
-
-// // Define the structure of filter state
-// interface FilterState {
-//   category: string[];
-//   visibility: 'all' | 'public';
-//   cameraRequired: 'all' | 'yes' | 'no';
-//   attendanceRequired: 'all' | 'yes' | 'no';
-//   availability: 'all' | 'available';
-//   rank: 'all' | string;
-// }
-
-// // Define props interface for the component
-// interface FilterModalProps {
-//   isOpen: boolean;
-//   onClose: () => void;
-//   onApply?: (filters: FilterState) => void; // Optional callback with filters
-// }
-
-// // ==========================================
-// // COMPONENT DEFINITION (KEY DIFFERENCE #2)
-// // ==========================================
-
-// // Use React.FC (Function Component) with typed props
-// const FilterModal: React.FC<FilterModalProps> = ({ 
-//   isOpen, 
-//   onClose, 
-//   onApply 
-// }) => {
-  
-//   // ==========================================
-//   // STATE WITH TYPE ANNOTATION (KEY DIFFERENCE #3)
-//   // ==========================================
-  
-//   const [filters, setFilters] = useState<FilterState>({
-//     category: [],
-//     visibility: 'all',
-//     cameraRequired: 'all',
-//     attendanceRequired: 'all',
-//     availability: 'all',
-//     rank: 'all'
-//   });
-
-//   // ==========================================
-//   // CONSTANTS WITH TYPE INFERENCE
-//   // ==========================================
-  
-//   // TypeScript infers this as readonly string array
-//   const categories: readonly string[] = [
-//     'University',
-//     'School',
-//     'Working Professional'
-//   ] as const;
-
-//   // ==========================================
-//   // EVENT HANDLERS WITH TYPED PARAMETERS
-//   // ==========================================
-  
-//   // Type the parameter as string
-//   const toggleCategory = (cat: string): void => {
-//     setFilters(prev => ({
-//       ...prev,
-//       category: prev.category.includes(cat)
-//         ? prev.category.filter(c => c !== cat)
-//         : [...prev.category, cat]
-//     }));
-//   };
-
-//   const handleApply = (): void => {
-//     console.log('Applied filters:', filters);
-    
-//     // Call parent callback if provided
-//     if (onApply) {
-//       onApply(filters);
-//     }
-    
-//     onClose();
-//   };
-
-//   const handleReset = (): void => {
-//     setFilters({
-//       category: [],
-//       visibility: 'all',
-//       cameraRequired: 'all',
-//       attendanceRequired: 'all',
-//       availability: 'all',
-//       rank: 'all'
-//     });
-//   };
-
-//   // Early return if modal is closed
-//   if (!isOpen) return null;
-
-//   // ==========================================
-//   // JSX RETURN (Similar to React JS)
-//   // ==========================================
-  
-//   return (
-//     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-//       <div className="rounded-2xl shadow-2xl max-w-xl w-full">
-//         {/* Header Section */}
-//         <div className="bg-white border-b border-gray-200 p-4 flex justify-between items-center rounded-t-2xl">
-//           <div>
-//             <h2 className="text-xl font-bold text-[#4a3728]">Filter Groups</h2>
-//             <p className="text-sm text-[#6b5847]">Find your perfect study group</p>
-//           </div>
-//           <button 
-//             onClick={onClose} 
-//             className="text-gray-400 hover:text-gray-600"
-//             aria-label="Close modal"
-//           >
-//             <X size={24} />
-//           </button>
-//         </div>
-
-//         {/* Filter Content */}
-//         <div className="p-6 space-y-4 bg-white rounded-b-2xl">
-          
-//           {/* Category Filter */}
-//           <div>
-//             <label className="block text-sm font-bold text-[#4a3728] mb-3">
-//               Category
-//             </label>
-//             <div className="grid grid-cols-3 gap-2">
-//               {categories.map((cat) => (
-//                 <button
-//                   key={cat}
-//                   onClick={() => toggleCategory(cat)}
-//                   className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-//                     filters.category.includes(cat)
-//                       ? 'bg-[#8b7355] text-white shadow-md'
-//                       : 'bg-[#f6ede8] text-[#4a3728] hover:bg-[#e0d8cf]'
-//                   }`}
-//                 >
-//                   {cat}
-//                 </button>
-//               ))}
-//             </div>
-//           </div>
-
-//           {/* Toggle Filters Grid */}
-//           <div className="grid grid-cols-2 gap-4">
-            
-//             {/* Public Only Toggle */}
-//             <div className="flex items-center justify-between p-3 bg-[#f6ede8] rounded-lg">
-//               <div className="flex items-center gap-2">
-//                 <Globe className="text-[#4a3728]" size={18} />
-//                 <span className="text-sm font-semibold text-[#4a3728]">
-//                   Public Only
-//                 </span>
-//               </div>
-//               <button
-//                 onClick={() => setFilters({ 
-//                   ...filters, 
-//                   visibility: filters.visibility === 'public' ? 'all' : 'public' 
-//                 })}
-//                 className={`w-11 h-6 rounded-full transition-all ${
-//                   filters.visibility === 'public' ? 'bg-[#8b7355]' : 'bg-gray-300'
-//                 }`}
-//                 aria-label="Toggle public visibility"
-//               >
-//                 <div className={`w-4 h-4 bg-white rounded-full transition-all ${
-//                   filters.visibility === 'public' ? 'translate-x-6' : 'translate-x-1'
-//                 }`} />
-//               </button>
-//             </div>
-
-//             {/* Camera On Toggle */}
-//             <div className="flex items-center justify-between p-3 bg-[#f6ede8] rounded-lg">
-//               <div className="flex items-center gap-2">
-//                 <Camera className="text-[#4a3728]" size={18} />
-//                 <span className="text-sm font-semibold text-[#4a3728]">
-//                   Camera On
-//                 </span>
-//               </div>
-//               <button
-//                 onClick={() => setFilters({ 
-//                   ...filters, 
-//                   cameraRequired: filters.cameraRequired === 'yes' ? 'all' : 'yes' 
-//                 })}
-//                 className={`w-11 h-6 rounded-full transition-all ${
-//                   filters.cameraRequired === 'yes' ? 'bg-[#8b7355]' : 'bg-gray-300'
-//                 }`}
-//                 aria-label="Toggle camera required"
-//               >
-//                 <div className={`w-4 h-4 bg-white rounded-full transition-all ${
-//                   filters.cameraRequired === 'yes' ? 'translate-x-6' : 'translate-x-1'
-//                 }`} />
-//               </button>
-//             </div>
-
-//             {/* Camera Off Toggle */}
-//             <div className="flex items-center justify-between p-3 bg-[#f6ede8] rounded-lg">
-//               <div className="flex items-center gap-2">
-//                 <CameraOff className="text-[#4a3728]" size={18} />
-//                 <span className="text-sm font-semibold text-[#4a3728]">
-//                   Camera Off
-//                 </span>
-//               </div>
-//               <button
-//                 onClick={() => setFilters({ 
-//                   ...filters, 
-//                   cameraRequired: filters.cameraRequired === 'no' ? 'all' : 'no' 
-//                 })}
-//                 className={`w-11 h-6 rounded-full transition-all ${
-//                   filters.cameraRequired === 'no' ? 'bg-[#8b7355]' : 'bg-gray-300'
-//                 }`}
-//                 aria-label="Toggle camera off"
-//               >
-//                 <div className={`w-4 h-4 bg-white rounded-full transition-all ${
-//                   filters.cameraRequired === 'no' ? 'translate-x-6' : 'translate-x-1'
-//                 }`} />
-//               </button>
-//             </div>
-
-//             {/* Available Only Toggle */}
-//             <div className="flex items-center justify-between p-3 bg-[#f6ede8] rounded-lg">
-//               <div className="flex items-center gap-2">
-//                 <Users className="text-[#4a3728]" size={18} />
-//                 <span className="text-sm font-semibold text-[#4a3728]">
-//                   Available Only
-//                 </span>
-//               </div>
-//               <button
-//                 onClick={() => setFilters({ 
-//                   ...filters, 
-//                   availability: filters.availability === 'available' ? 'all' : 'available' 
-//                 })}
-//                 className={`w-11 h-6 rounded-full transition-all ${
-//                   filters.availability === 'available' ? 'bg-[#8b7355]' : 'bg-gray-300'
-//                 }`}
-//                 aria-label="Toggle availability filter"
-//               >
-//                 <div className={`w-4 h-4 bg-white rounded-full transition-all ${
-//                   filters.availability === 'available' ? 'translate-x-6' : 'translate-x-1'
-//                 }`} />
-//               </button>
-//             </div>
-//           </div>
-
-//           {/* Action Buttons */}
-//           <div className="flex gap-3 pt-2">
-//             <button
-//               onClick={handleReset}
-//               className="flex-1 px-4 py-2 border-2 border-[#4a3728] text-[#4a3728] rounded-lg font-bold hover:bg-[#f6ede8] transition-all"
-//             >
-//               Reset
-//             </button>
-//             <button
-//               onClick={handleApply}
-//               className="flex-1 px-4 py-2 bg-gradient-to-r from-[#8b7355] to-[#6b5847] hover:from-[#6b5847] hover:to-[#4a3728] text-white rounded-lg font-bold shadow-lg hover:shadow-xl transition-all"
-//             >
-//               Apply Filters
-//             </button>
-//           </div>
-//         </div>
-//       </div>
-//     </div>
-//   );
-// };
-
-// // ==========================================
-// // EXPORT (KEY DIFFERENCE #4)
-// // ==========================================
-
-// // Named export (preferred in Next.js)
-// export default FilterModal;
-
-// // You can also export the types for use in parent components
-// export type { FilterState, FilterModalProps };

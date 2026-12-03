@@ -86,7 +86,7 @@ export default function ProfilePage({
   const exp = liveMentorData?.experience;
   // ✅ FIX: current role pehle previousRoles me bhi aata tha aur alag card me bhi -> duplicate.
   // Ab current entry alag nikaal li jaati hai; list me sirf purane roles dikhte hain.
-  const { current: currentEntry, past: pastRoles } = splitCurrentAndPastRoles(exp);
+  const { current: currentEntry, past: pastRoles } = splitCurrentAndPastRoles<any>(exp);
   const sortedPreviousRoles = sortRolesNewestFirst(pastRoles);
   const currentDurationLabel = currentEntry ? formatRoleDuration(currentEntry) : "";
   const socialProof = liveMentorData?.socialProof || {};

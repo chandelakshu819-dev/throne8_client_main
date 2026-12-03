@@ -586,9 +586,9 @@ export default function SeniorMentorAvailabilityPage({ mentorData }: SeniorMento
             <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
               <h3 className="text-base font-bold" style={{ color: "#4a3728" }}>Weekly Schedule</h3>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 w-full sm:w-auto overflow-x-auto">
                 {/* Mini week strip: click to toggle a day on/off; ring marks the weekday of the selected date */}
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
                   {weekSchedule.map((d, idx) => {
                     const isSelectedDay = selectedDayName === d.day;
                     const first = d.timeRanges[0];

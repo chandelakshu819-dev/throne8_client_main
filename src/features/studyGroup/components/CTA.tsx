@@ -16,7 +16,7 @@ export default function CTA() {
   return (
     <>
 
-      <div className="mx-auto w-full max-w-6xl mt-6 bg-white border-2 border-[#e0d8cf] rounded-2xl shadow-lg overflow-hidden">
+      <div className="mx-auto w-full max-w-7xl mt-1 bg-white border border-[#e0d8cf] rounded-2xl shadow-md overflow-hidden">
         <div
           className="rounded-2xl shadow-xl overflow-hidden relative"
           style={{
@@ -34,7 +34,7 @@ export default function CTA() {
             ></div>
           </div>
 
-          <div className="flex flex-col px-8 py-10 md:flex-row items-center gap-6">
+          <div className="flex flex-col px-6 py-6 md:flex-row items-center gap-5">
             <div className="flex-1 text-center md:text-left space-y-3">
               <div className="flex items-center justify-center md:justify-start gap-3">
                 <div className="w-11 h-11 bg-[#f6ede8] rounded-xl flex items-center justify-center">
@@ -82,7 +82,7 @@ export default function CTA() {
             </div>
           </div>
 
-          <div className="px-6 py-5 border-t border-[#e0d8cf]">
+          <div className="px-6 py-3.5 border-t border-[#e0d8cf]">
             <div className="grid grid-cols-3 gap-4 text-center">
               <div>
                 <div className="text-xl font-bold text-[#4a3728]">{formatStat(stats?.totalGroups)}</div>

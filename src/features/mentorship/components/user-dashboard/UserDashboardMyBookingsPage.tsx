@@ -1,10 +1,13 @@
 // src/features/mentorship/components/user-dashboard/UserDashboardMyBookingsPage.tsx
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, Clock, CheckCircle2, Play, XCircle, Eye, Download, History, RotateCw, Loader2 } from "lucide-react";
+import { Calendar, Clock, CheckCircle2, Play, XCircle, Eye, Download, History, RotateCw, Loader2, Star, X } from "lucide-react";
 import SessionService from "@/lib/api/session.service";
+import SeniorReviewService from "@/lib/api/seniorReview.service";
+import ReviewService from "@/lib/api/review.service";
+import SeniorWriteReviewModal from "@/features/mentorship/components/senior-mentor/SeniorWriteReviewModal";
 
 interface UserDashboardMyBookingsPageProps {
   user?: any;
@@ -26,10 +29,13 @@ type MyBookingRow = {
     | "cancelled"
     | "missed"
     | "no_show";
-    duration?: number;
-    amount?: number;
-    isGroupSession: boolean;
-  };
+  duration?: number;
+  amount?: number;
+  isGroupSession: boolean;
+  mentorName?: string;
+  mentorId?: string;
+  isSeniorSession?: boolean;
+};
 
 type BookingTab = "all" | "pending" | "upcoming" | "in_progress" | "completed" | "missed" | "history";
 
@@ -138,6 +144,63 @@ export default function UserDashboardMyBookingsPage({ user }: UserDashboardMyBoo
   const [reschedRow, setReschedRow] = useState<MyBookingRow | null>(null);
   const [reschedDate, setReschedDate] = useState("");
 
+  // Review states for completed sessions
+  const [reviewedSessionIds, setReviewedSessionIds] = useState<Set<string>>(new Set());
+  const [reviewsMap, setReviewsMap] = useState<Record<string, any>>({});
+  const [checkingReviews, setCheckingReviews] = useState<boolean>(true);
+  const [reviewModalSession, setReviewModalSession] = useState<MyBookingRow | null>(null);
+  const [viewReviewModal, setViewReviewModal] = useState<any | null>(null);
+
+  const fetchReviews = useCallback(async () => {
+    try {
+      setCheckingReviews(true);
+      const [seniorRes, normalRes] = await Promise.all([
+        SeniorReviewService.getMyReviews().catch(() => []),
+        ReviewService.getMyReviews().catch(() => []),
+      ]);
+
+      const ids = new Set<string>();
+      const rMap: Record<string, any> = {};
+
+      (seniorRes || []).forEach((r: any) => {
+        const sid = r.sessionId || r._id;
+        if (sid) {
+          ids.add(String(sid));
+          rMap[String(sid)] = r;
+        }
+        if (r.bookingId) {
+          ids.add(String(r.bookingId));
+          if (!rMap[String(r.bookingId)]) {
+            rMap[String(r.bookingId)] = r;
+          }
+        }
+      });
+
+      (normalRes || []).forEach((r: any) => {
+        const sid = r.sessionId || (r.session && (r.session._id || r.session.sessionId));
+        if (sid) {
+          ids.add(String(sid));
+          if (!rMap[String(sid)]) {
+            rMap[String(sid)] = r;
+          }
+        }
+      });
+
+      setReviewedSessionIds(ids);
+      setReviewsMap(rMap);
+    } catch (err) {
+      console.error("Failed to load mentee reviews:", err);
+    } finally {
+      setCheckingReviews(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (userId) {
+      fetchReviews();
+    }
+  }, [userId, fetchReviews]);
+
   const handleRefund = async (row: MyBookingRow) => {
     if (!window.confirm(`Confirm full refund of ₹${row.amount}?`)) return;
     setBusyId(row.bookingId);
@@ -193,23 +256,35 @@ export default function UserDashboardMyBookingsPage({ user }: UserDashboardMyBoo
       const oneOnOneSessions = (oneOnOneRes?.data as any[]) || [];
       const oneOnOneRows: MyBookingRow[] = oneOnOneSessions.flatMap((s: any) => {
         const bookings = (s.bookings || []).filter(
-          (b: any) => b.menteeId === userId || b.bookedBy === userId
+          (b: any) => String(b.menteeId || b.bookedBy || "") === String(userId)
         );
+
+        const mentorName =
+          s.mentorName ||
+          s.mentor?.fullName ||
+          (s.mentor?.firstName ? `${s.mentor.firstName} ${s.mentor.lastName || ""}`.trim() : "") ||
+          "Mentor";
+        const mentorId = s.mentorId || s.userId || "";
+        const isSeniorSession = Boolean(s.isSeniorSession) || Boolean(s.userId && !s.mentorId);
+        const resolvedSessionId = s.sessionId || s.id || (s._id ? String(s._id) : "");
 
         if (bookings.length === 0) {
           // Older/simple sessions may carry menteeId/status directly on
           // the session rather than in a bookings[] array.
-          if (s.menteeId === userId) {
+          if (String(s.menteeId || s.bookedBy || "") === String(userId)) {
             return [
               {
-                bookingId: s.sessionId,
-                sessionId: s.sessionId,
+                bookingId: resolvedSessionId,
+                sessionId: resolvedSessionId,
                 serviceName: s.title || "Session",
                 scheduledAt: s.scheduledAt,
                 duration: s.duration,
                 slotTime: s.slotTime,
                 status: s.status,
                 isGroupSession: false,
+                mentorName,
+                mentorId,
+                isSeniorSession,
               },
             ];
           }
@@ -217,8 +292,8 @@ export default function UserDashboardMyBookingsPage({ user }: UserDashboardMyBoo
         }
 
         return bookings.map((b: any) => ({
-          bookingId: b._id,
-          sessionId: s.sessionId,
+          bookingId: b.bookingId || (b._id ? String(b._id) : resolvedSessionId),
+          sessionId: resolvedSessionId,
           serviceName: s.title || "Session",
           scheduledAt: b.scheduledAt || s.scheduledAt,
           duration: s.duration,
@@ -226,6 +301,9 @@ export default function UserDashboardMyBookingsPage({ user }: UserDashboardMyBoo
           status: b.status,
           amount: Number(b.pricing?.totalAmount ?? s.pricing?.totalAmount ?? 0),
           isGroupSession: false,
+          mentorName,
+          mentorId,
+          isSeniorSession,
         }));
       });
 
@@ -500,15 +578,51 @@ export default function UserDashboardMyBookingsPage({ user }: UserDashboardMyBoo
                             </button>
                           )}
                           {row.status === "completed" && !row.isGroupSession && (
-                            <button
-                              onClick={() => handleDownloadReceipt(row)}
-                              disabled={downloadingId === row.bookingId}
-                              className="p-1.5 rounded-lg transition-colors hover:bg-[#f3ece4] disabled:opacity-50"
-                              style={{ border: "1px solid #e0d8cf" }}
-                              title="Download Receipt"
-                            >
-                              <Download className="w-3.5 h-3.5" style={{ color: "#7a5c3e" }} />
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              {/* Review / Reviewed Action Icon */}
+                              {reviewedSessionIds.has(row.sessionId) || reviewedSessionIds.has(row.bookingId) ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const rev = reviewsMap[row.sessionId] || reviewsMap[row.bookingId];
+                                    if (rev) setViewReviewModal(rev);
+                                  }}
+                                  className="p-1.5 rounded-lg transition-colors hover:bg-[#fef9c3] bg-[#fffbeb] pointer-events-auto"
+                                  style={{ border: "1px solid #fde68a" }}
+                                  title="Reviewed"
+                                  aria-label="Session reviewed"
+                                >
+                                  <Star className="w-3.5 h-3.5 fill-[#d97706] text-[#d97706]" />
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setReviewModalSession(row);
+                                  }}
+                                  className="p-1.5 rounded-lg transition-colors hover:bg-[#f3ece4] pointer-events-auto text-[#7a5c3e] hover:text-[#4a3728]"
+                                  style={{ border: "1px solid #e0d8cf" }}
+                                  title="Review session"
+                                  aria-label="Review session"
+                                >
+                                  <Star className="w-3.5 h-3.5 stroke-[2] text-[#7a5c3e]" />
+                                </button>
+                              )}
+
+                              {/* Download Receipt */}
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadReceipt(row)}
+                                disabled={downloadingId === row.bookingId}
+                                className="p-1.5 rounded-lg transition-colors hover:bg-[#f3ece4] disabled:opacity-50 pointer-events-auto"
+                                style={{ border: "1px solid #e0d8cf" }}
+                                title="Download Receipt"
+                              >
+                                <Download className="w-3.5 h-3.5" style={{ color: "#7a5c3e" }} />
+                              </button>
+                            </div>
                           )}
                           {row.status === "pending" && (
                             <span className="text-xs" style={{ color: "#8a7a6a" }}>
@@ -597,6 +711,110 @@ export default function UserDashboardMyBookingsPage({ user }: UserDashboardMyBoo
               >
                 {busyId === reschedRow.bookingId ? "Processing..." : "Confirm"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Write Review Modal */}
+      {reviewModalSession && (
+        <SeniorWriteReviewModal
+          sessionId={reviewModalSession.sessionId}
+          bookingId={reviewModalSession.bookingId}
+          mentorId={reviewModalSession.mentorId}
+          mentorName={reviewModalSession.mentorName || reviewModalSession.serviceName}
+          isSeniorSession={reviewModalSession.isSeniorSession}
+          onClose={() => setReviewModalSession(null)}
+          onSuccess={() => {
+            setReviewModalSession(null);
+            setMsg({ text: "Thank you! Your review has been submitted successfully.", ok: true });
+            fetchReviews();
+            fetchAll();
+          }}
+        />
+      )}
+
+      {/* View Review Modal */}
+      {viewReviewModal && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs pointer-events-auto"
+          onClick={() => setViewReviewModal(null)}
+        >
+          <div
+            className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl relative z-10 pointer-events-auto animate-scaleUp"
+            style={{ border: "1px solid #e0d8cf" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#f0e8df] mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-[#f4ece1] text-[#4a3728] flex items-center justify-center">
+                  <Star className="w-4 h-4 fill-[#c9932a] text-[#c9932a]" />
+                </div>
+                <h3 className="text-base font-bold text-[#4a3728]">Your Review</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewReviewModal(null)}
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-[#8a7a6a] hover:bg-[#f4ece1] hover:text-[#4a3728] transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      className="w-5 h-5"
+                      style={{
+                        color: star <= (viewReviewModal.rating || 0) ? "#c9932a" : "#e0d8cf",
+                        fill: star <= (viewReviewModal.rating || 0) ? "#c9932a" : "transparent",
+                      }}
+                    />
+                  ))}
+                </div>
+                <span className="text-sm font-bold text-[#4a3728]">
+                  {viewReviewModal.rating} / 5
+                </span>
+              </div>
+
+              {viewReviewModal.tags && viewReviewModal.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {viewReviewModal.tags.map((t: string) => (
+                    <span
+                      key={t}
+                      className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#f3ece4] text-[#7a5c3e]"
+                    >
+                      {t.replace(/_/g, " ")}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="rounded-xl p-3.5 bg-[#faf6f2] border border-[#f0e8de]">
+                <p className="text-sm text-[#4a3728] leading-relaxed whitespace-pre-wrap">
+                  {viewReviewModal.comment}
+                </p>
+              </div>
+
+              {viewReviewModal.seniorMentorResponse?.comment && (
+                <div className="rounded-xl p-3.5 bg-[#f6ede8] border border-[#e0d8cf] text-xs">
+                  <span className="font-bold text-[#4a3728] block mb-1">Mentor's Reply:</span>
+                  <p className="text-[#4a3728]">{viewReviewModal.seniorMentorResponse.comment}</p>
+                </div>
+              )}
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => setViewReviewModal(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#4a3728] hover:bg-[#38291e] transition"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -193,8 +193,7 @@ export function AvatarStack({
       {shown.map((m, i) => (
         <span
           key={m?.userId || m?._id || i}
-          className={i === 0 ? "" : "-ml-2"}
-          style={{ zIndex: max - i }}
+          style={{ zIndex: max - i, marginLeft: i === 0 ? 0 : -Math.round(size * 0.28) }}
         >
           <MemberAvatar
             member={m}
@@ -206,8 +205,13 @@ export function AvatarStack({
       ))}
       {extra > 0 && shown.length > 0 && (
         <span
-          style={{ width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.32)) }}
-          className="-ml-2 inline-flex items-center justify-center rounded-full bg-[#f3e6d8] font-bold text-[#4a3426] ring-2 ring-white"
+          style={{
+            width: size,
+            height: size,
+            fontSize: Math.max(9, Math.round(size * 0.32)),
+            marginLeft: -Math.round(size * 0.28),
+          }}
+          className="inline-flex items-center justify-center rounded-full bg-[#f3e6d8] font-bold text-[#4a3426] ring-2 ring-white"
         >
           +{extra > 99 ? "99" : extra}
         </span>
@@ -637,10 +641,12 @@ export function MembersButton({
         onTouchStart={prefetch}
         aria-haspopup="dialog"
         aria-label={`View ${label}`}
-        className="group -ml-1 flex min-h-[44px] max-w-full items-center rounded-full py-1 pl-1 pr-3 text-left transition hover:bg-[#faf5ef] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4a3426]"
+        className="group -ml-1 flex min-h-[32px] shrink-0 items-center rounded-full py-1 pl-1 pr-3 text-left transition hover:bg-[#faf5ef] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4a3426]"
       >
-        <AvatarStack members={members} total={memberCount} size={avatarSize} />
-        <span className="ml-3 truncate text-sm font-semibold text-[#3a281c] group-hover:underline">
+        <span className="shrink-0">
+          <AvatarStack members={members} total={memberCount} size={avatarSize} />
+        </span>
+        <span className="ml-2 shrink-0 whitespace-nowrap text-xs font-semibold text-[#3a281c] group-hover:underline">
           {label}
         </span>
       </button>

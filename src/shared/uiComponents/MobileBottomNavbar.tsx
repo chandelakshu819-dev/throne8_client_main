@@ -23,8 +23,25 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
   const [compact, setCompact] = useState(false);
 
   useEffect(() => {
-    const IDLE_MS = 180; // itni der scroll na ho to bar wapas bada
+    const IDLE_MS = 1000; // itni der scroll na ho to bar wapas bada (pehle 180ms: bahut jaldi tha)
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    let touching = false; // ungli screen par hai to bar bada mat karo
+
+    const scheduleExpand = () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        if (!touching) setCompact(false);
+      }, IDLE_MS);
+    };
+
+    const onTouchStart = () => {
+      touching = true;
+      if (idleTimer) clearTimeout(idleTimer);
+    };
+    const onTouchEnd = () => {
+      touching = false;
+      scheduleExpand(); // ungli hatne ke baad bhi IDLE_MS wait (momentum scroll cover)
+    };
 
     const onScroll = (e: Event) => {
       const target = e.target as Document | HTMLElement | null;
@@ -38,14 +55,19 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
       }
 
       setCompact(true);
-      if (idleTimer) clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => setCompact(false), IDLE_MS);
+      scheduleExpand();
     };
 
     // scroll event bubble nahi hota, isliye capture=true: har scroll container pakda jata hai
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    document.addEventListener("touchstart", onTouchStart, { passive: true });
+    document.addEventListener("touchend", onTouchEnd, { passive: true });
+    document.addEventListener("touchcancel", onTouchEnd, { passive: true });
     return () => {
       document.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener("touchstart", onTouchStart);
+      document.removeEventListener("touchend", onTouchEnd);
+      document.removeEventListener("touchcancel", onTouchEnd);
       if (idleTimer) clearTimeout(idleTimer);
     };
   }, []);
@@ -227,8 +249,9 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
       style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.5rem)" }}
     >
       <div
-        className={`pointer-events-auto flex items-stretch w-full px-1.5 rounded-full bg-[#FAF6F0]/95 backdrop-blur-xl border border-[#E5D9CE] shadow-[0_6px_24px_rgba(74,55,40,0.16)] transition-[height,max-width] duration-300 ease-out motion-reduce:transition-none ${
-          compact ? "h-10" : "h-14"
+        className={`pointer-events-auto flex items-stretch w-full px-1.5 rounded-full bg-[#FAF6F0]/95 backdrop-blur-xl border border-[#E5D9CE] shadow-[0_6px_24px_rgba(74,55,40,0.16)] transition-[height,max-width] motion-reduce:transition-none ${
+          // Shrink tez (200ms), expand dheere aur smooth (600ms)
+          compact ? "h-10 duration-200 ease-out" : "h-14 duration-[600ms] ease-in-out"
         }`}
         style={{
           maxWidth: compact ? `${visibleTabs.length * 3 + 1}rem` : "24rem",
@@ -245,8 +268,8 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
           >
             {/* Icon with active badge & pill background */}
             <div
-              className={`relative flex items-center justify-center rounded-xl transition-all duration-200 ${
-                compact ? "p-1" : "p-1.5"
+              className={`relative flex items-center justify-center rounded-xl transition-all ${
+                compact ? "p-1 duration-200" : "p-1.5 duration-500"
               } ${
                 tab.isActive
                   ? "bg-[#4a3728] text-[#FAF6F0] shadow-sm scale-105"
@@ -263,8 +286,10 @@ export const MobileBottomNavbar = memo(function MobileBottomNavbar({
 
             {/* Tab Label */}
             <span
-              className={`text-[10px] tracking-tight leading-none whitespace-nowrap overflow-hidden transition-all duration-300 ${
-                compact ? "max-h-0 opacity-0 mt-0" : "max-h-4 opacity-100 mt-0.5"
+              className={`text-[10px] tracking-tight leading-none whitespace-nowrap overflow-hidden transition-all ${
+                compact
+                  ? "max-h-0 opacity-0 mt-0 duration-200"
+                  : "max-h-4 opacity-100 mt-0.5 duration-500 delay-100"
               } ${
                 tab.isActive
                   ? "font-bold text-[#4a3728]"

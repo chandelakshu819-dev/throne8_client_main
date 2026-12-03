@@ -2,7 +2,7 @@
 //src/features/studyGroup/components/GroupGrid.tsx
 import React from 'react';
 import GroupCard from './GroupCard';
-import { GROUP_GRID, SectionHeader, ShowMoreButton } from './GroupSectionUI';
+import { SectionHeader, ShowMoreButton } from './GroupSectionUI';
 import { useAppDispatch, useAppSelector } from '@/core/store/store.hooks';
 import {
   toggleSectionExpanded,
@@ -36,8 +36,13 @@ interface GroupGridProps {
 
 // ─── Selector map ─────────────────────────────────────────────────────────────
 
+// Three cards per row on large screens, so show one full row before "Show More"
 const INITIAL_DESKTOP_CARDS = 3;
 const INITIAL_MOBILE_CARDS = 2;
+
+// Same grid as before, but capped at 3 columns (was 4 on xl screens)
+const GROUP_GRID_3 =
+  'mx-auto grid w-full max-w-7xl grid-cols-1 justify-items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -93,7 +98,7 @@ const GroupGrid: React.FC<GroupGridProps> = ({ title, subtitle, sectionKey, icon
       <SectionHeader title={title} subtitle={subtitle} icon={icon} />
 
       {/* Cards Grid */}
-      <div className={GROUP_GRID}>
+      <div className={GROUP_GRID_3}>
         {displayedGroups && displayedGroups.length > 0 ? (
           displayedGroups.map((g, index) => (
             <div
@@ -108,8 +113,8 @@ const GroupGrid: React.FC<GroupGridProps> = ({ title, subtitle, sectionKey, icon
             </div>
           ))
         ) : (
-          <div className="col-span-full rounded-xl border border-dashed border-[#d4c4b5] bg-white/50 py-12 text-center text-[#6b5847]">
-            <p className="text-base">No groups found.</p>
+          <div className="col-span-full rounded-xl border border-dashed border-[#d4c4b5] bg-white/50 py-7 text-center text-[#6b5847]">
+            <p className="text-sm font-medium">No groups found.</p>
           </div>
         )}
       </div>
@@ -121,4 +126,3 @@ const GroupGrid: React.FC<GroupGridProps> = ({ title, subtitle, sectionKey, icon
 };
 
 export default GroupGrid;
-

@@ -39,6 +39,7 @@ import { useLiveRoom } from '@/core/webrtc/useLiveRoom';
 import { useRingtone } from '@/shared/hooks/useRingtone';
 import { getSocket, initializeSocket } from '@/core/realtime/socket.client';
 import SessionService from '@/lib/api/session.service';
+import SeniorSessionService from '@/lib/api/seniorSession.service';
 import MentorSessionPanels from './MentorSessionPanels';
 
 // ─── Theme ────────────────────────────────────────────────────────────────────
@@ -652,7 +653,15 @@ export default function MentorCallRoom({
     setEnding(true);
     setEndError(null);
     try {
-      await SessionService.completeSession(sessionId, { bookingId, wasSuccessful: true });
+      try {
+        await SessionService.completeSession(sessionId, { bookingId, wasSuccessful: true });
+      } catch (sessErr: any) {
+        if (bookingId) {
+          await SeniorSessionService.completeBooking(sessionId, bookingId);
+        } else {
+          throw sessErr;
+        }
+      }
       if (joinedAtRef.current) setFinalElapsed((Date.now() - joinedAtRef.current) / 1000);
       leaveRoom();
       setEndedByMe(true);
