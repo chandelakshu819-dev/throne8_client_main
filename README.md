@@ -3,7 +3,6 @@
 A modern web application built with Next.js for user authentication, social networking, and professional networking features.
 
 ## ✅ Completed Features
-
 ### Authentication
 - ✅ Multi-step signup (4-5 steps)
 - ✅ Login with email and password
