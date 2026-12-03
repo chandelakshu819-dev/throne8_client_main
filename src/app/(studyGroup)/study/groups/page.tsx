@@ -7,7 +7,6 @@ import CTA from '@/features/studyGroup/components/CTA';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchPlacementGroupsThunk, fetchPopularGroupsThunk, fetchPublicGroupsThunk, fetchTopRankedGroupsThunk, fetchTrendingGroupsThunk, fetchUniversityGroupsThunk } from '@/hooks/studyGroup/features/groups/group.thunks';
 import GroupGrid from '@/features/studyGroup/components/GroupGrid';
-import { Globe, Briefcase } from 'lucide-react';
 import { useGroupData } from '@/features/study-group/hooks/useGroupData';
 
 
@@ -72,7 +71,6 @@ const Groups: React.FC = () => {
 
         <div className={SECTION}>
           <GroupGrid
-            icon={<Globe size={22} />}
             title="Public Groups"
             subtitle="Open groups with instant access, no approval required"
             sectionKey="public"
@@ -81,7 +79,6 @@ const Groups: React.FC = () => {
 
         <div className={SECTION}>
           <GroupGrid
-            icon={<Briefcase size={22} />}
             title="Placement Groups"
             subtitle="Gear up for placements with like-minded people"
             sectionKey="dsa"
