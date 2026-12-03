@@ -8,7 +8,7 @@ import {
   UserPlus, Settings, LogOut, MoreVertical, Target, TrendingUp,
   Award, MessageCircle, Bell, Search, Filter, ChevronRight, X,
   Trash2, Edit, CheckCircle, ChevronDown,
-  Check, ArrowRight
+  Check, ArrowRight, Layers, Compass
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/core/store/store.hooks";
 import { updateGroup, deleteGroup, leaveGroup, selectMyGroups, selectMyGroupsLoading, selectGroupMembers, selectGroupMembersLoading, selectPendingRequests, selectPendingRequestsLoading, selectRespondToRequestLoading, selectAttendanceStatus, selectAttendancePercentage, selectUserStreak } from "@/hooks/studyGroup/features/groups/groupsSlice";
@@ -336,7 +336,7 @@ const SettingsModal: React.FC<SettingsModalProps & { initialTab?: string }> = ({
                               {userInfo.avatar ? (
                                 <img src={userInfo.avatar} alt={userInfo.name} className="w-7 h-7 rounded-full object-cover flex-shrink-0" />
                               ) : (
-                                <div className="w-7 h-7 rounded-full bg-[#e0d8cf] flex items-center justify-center text-[#F4a3728] text-xs font-bold flex-shrink-0">
+                                <div className="w-7 h-7 rounded-full bg-[#e0d8cf] flex items-center justify-center text-[#4a3728] text-xs font-bold flex-shrink-0">
                                   {userInfo.name.slice(0, 2).toUpperCase()}
                                 </div>
                               )}
@@ -778,7 +778,7 @@ interface GroupCardProps {
   onOpenClick: (group: Group) => void;   // Open button → confirmation popup
 }
 
-const GroupCard: React.FC<GroupCardProps> = memo(({ userId, group, timerStats, groupStudyTime, attendancePercent, onEditClick, onDeleteClick, onSelect, onOpenClick }) => {
+const GroupCard: React.FC<GroupCardProps> = memo(function GroupCard({ userId, group, timerStats, groupStudyTime, attendancePercent, onEditClick, onDeleteClick, onSelect, onOpenClick }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const isLeader = isGroupLeader(group, userId);
@@ -798,23 +798,38 @@ const GroupCard: React.FC<GroupCardProps> = memo(({ userId, group, timerStats, g
     };
   }, [menuOpen]);
 
+  const studyHoursValue = groupStudyTime ? `${(groupStudyTime / 3600).toFixed(1)}h` : '—';
+  const studyTimeProgress =
+    groupStudyTime && group.goalHours > 0
+      ? Math.min(100, Math.round(((groupStudyTime / 3600) / group.goalHours) * 100))
+      : 0;
+  const attendanceValue = attendancePercent ? `${attendancePercent.toFixed(1)}%` : '—';
+  const attendanceProgress = Math.min(100, Math.max(0, attendancePercent ?? 0));
+  const memberCount = group.currentMemberCount ?? group.members ?? 0;
+
   return (
-    <div
+    <article
       onClick={() => onSelect(group)}
-      className="bg-white rounded-lg sm:rounded-xl border-2 border-[#e0d8cf] hover:border-[#8b7355] hover:shadow-lg transition-all duration-200 cursor-pointer">
-      <div className="p-3 sm:p-4 bg-[#f6ede8] border-b border-[#e0d8cf] rounded-t-lg sm:rounded-t-xl">
-        <div className="flex items-start justify-between mb-2">
-          <div className="flex-1 min-w-0 pr-2">
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <h3 className="text-base sm:text-lg font-bold text-[#4a3728] break-words">{group.title}</h3>
+      className="group relative flex h-full flex-col rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_12px_-4px_rgba(74,55,40,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8b7355]/75 hover:shadow-[0_14px_30px_-12px_rgba(74,55,40,0.2)] cursor-pointer"
+    >
+      {/* Card Header */}
+      <div className="rounded-t-2xl border-b border-[#e8dfd5] bg-gradient-to-br from-[#fbf7f2] via-[#f6ede5] to-[#f1e6da] px-4 sm:px-5 pt-4 pb-3.5">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#3a2a1e] break-words leading-snug">
+                {group.title}
+              </h3>
               {isLeader && (
-                <div className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 bg-[#8b7355] rounded-full flex-shrink-0">
-                  <Crown size={10} className="sm:w-3 sm:h-3 text-white" />
-                  <span className="text-[10px] sm:text-xs font-bold text-white">Creator</span>
-                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#4a3728] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white shadow-sm flex-shrink-0">
+                  <Crown size={10} />
+                  Creator
+                </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-[#6b5847] line-clamp-2">{group.description}</p>
+            <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-[#6b5847] line-clamp-2 min-h-[2.25rem]">
+              {group.description || 'No description added yet.'}
+            </p>
           </div>
 
           {/* Three-dot menu (creator only) */}
@@ -826,21 +841,21 @@ const GroupCard: React.FC<GroupCardProps> = memo(({ userId, group, timerStats, g
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 onClick={(e) => { e.stopPropagation(); setMenuOpen((v) => !v); }}
-                className="p-1.5 rounded-lg text-[#6b5847] hover:bg-[#e0d8cf] transition-colors"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#6b5847] transition-colors hover:bg-[#e4d9cd] hover:text-[#3a2a1e]"
               >
-                <MoreVertical size={18} />
+                <MoreVertical size={17} />
               </button>
               {menuOpen && (
                 <div
                   role="menu"
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 top-9 z-20 w-36 overflow-hidden rounded-lg border border-[#e0d8cf] bg-white py-1 shadow-lg"
+                  className="absolute right-0 top-9 z-20 w-36 overflow-hidden rounded-xl border border-[#e6ddd3] bg-white py-1 shadow-xl"
                 >
                   <button
                     role="menuitem"
                     type="button"
                     onClick={() => { setMenuOpen(false); onEditClick(group); }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-[#4a3728] transition-colors hover:bg-[#f6ede8]"
                   >
                     <Edit size={14} /> Edit
                   </button>
@@ -848,7 +863,7 @@ const GroupCard: React.FC<GroupCardProps> = memo(({ userId, group, timerStats, g
                     role="menuitem"
                     type="button"
                     onClick={() => { setMenuOpen(false); onDeleteClick(group); }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
                   >
                     <Trash2 size={14} /> Delete
                   </button>
@@ -857,66 +872,117 @@ const GroupCard: React.FC<GroupCardProps> = memo(({ userId, group, timerStats, g
             </div>
           )}
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-          <span className="px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md text-[10px] sm:text-xs font-semibold text-[#4a3728]">{group.category}</span>
+
+        {/* Category, Visibility & Camera Badges */}
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
+            {group.category}
+          </span>
           {group.visibility === 'public' ? (
-            <div className="flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md"><Globe size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" /><span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">Public</span></div>
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
+              <Globe size={11} className="text-[#8b7355]" />
+              Public
+            </span>
           ) : (
-            <div className="flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md"><Lock size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" /><span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">Private</span></div>
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#d8cbbd] bg-[#f4ece3] px-2 py-0.5 text-[11px] font-semibold text-[#5c4636]">
+              <Lock size={11} className="text-[#8b7355]" />
+              Private
+            </span>
           )}
-          <div className="flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-white rounded-md">
-            {group.cameraRequired ? <Camera size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" /> : <CameraOff size={10} className="sm:w-3 sm:h-3 text-[#4a3728]" />}
-            <span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">Camera {group.cameraRequired ? 'On' : 'Off'}</span>
-          </div>
+          <span className="inline-flex items-center gap-1 rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
+            {group.cameraRequired ? (
+              <Camera size={11} className="text-[#8b7355]" />
+            ) : (
+              <CameraOff size={11} className="text-[#9c8777]" />
+            )}
+            Camera {group.cameraRequired ? 'On' : 'Off'}
+          </span>
         </div>
       </div>
-      <div className="p-3 sm:p-4 grid grid-cols-4 gap-2 sm:gap-3 border-b border-[#e0d8cf]">
+
+      {/* 4-Column Metrics */}
+      <div className="grid grid-cols-4 gap-2 border-b border-[#efe7de] px-4 sm:px-5 py-3.5">
         {[
-          { Icon: Users, v: group.currentMemberCount ?? group.members ?? 0, l: 'Members' },
+          { Icon: Users, v: memberCount, l: 'Members' },
           { Icon: Target, v: `${group.goalHours}h`, l: 'Daily Goal' },
           { Icon: TrendingUp, v: group.streak ?? '—', l: 'Streak' },
-          { Icon: Award, v: group.rank ? `#${group.rank}` : '—', l: 'Rank' }]
-          .map(({ Icon, v, l }) => (
-            <div key={l} className="text-center">
-              <div className="flex items-center justify-center gap-0.5 sm:gap-1 mb-0.5 sm:mb-1"><Icon size={12} className="sm:w-[14px] sm:h-[14px] text-[#8b7355]" /><span className="text-base sm:text-lg font-bold text-[#4a3728]">{v}</span></div>
-              <span className="text-[10px] sm:text-xs text-[#6b5847]">{l}</span>
+          { Icon: Award, v: group.rank ? `#${group.rank}` : '—', l: 'Rank' },
+        ].map(({ Icon, v, l }) => (
+          <div
+            key={l}
+            className="flex flex-col items-center justify-center rounded-xl border border-[#efe7de] bg-[#faf7f4] px-1.5 py-2 text-center"
+          >
+            <div className="flex items-center justify-center gap-1 text-[#3a2a1e]">
+              <Icon size={13} className="flex-shrink-0 text-[#8b7355]" />
+              <span className="text-sm sm:text-[15px] font-bold tabular-nums leading-none">{v}</span>
             </div>
-          ))}
+            <span className="mt-1 max-w-full truncate text-[10px] sm:text-[11px] font-medium text-[#6b5847] leading-none">
+              {l}
+            </span>
+          </div>
+        ))}
       </div>
-      <div className="px-3 sm:px-4 py-2 sm:py-3 space-y-2 border-b border-[#e0d8cf]">
+
+      {/* Progress Section */}
+      <div className="flex-1 space-y-2.5 px-4 sm:px-5 py-3.5">
         {[
-          { l: 'Study Time', v: groupStudyTime ? `${(groupStudyTime / 3600).toFixed(1)}h` : '—', p: 0 },
-          { l: 'Attendance', v: attendancePercent ? `${attendancePercent.toFixed(1)}%` : '—', p: attendancePercent ?? 0 }
-        ]
-          .map(({ l, v, p }) => (
-            <div key={l}>
-              <div className="flex justify-between items-center mb-1"><span className="text-[10px] sm:text-xs font-semibold text-[#4a3728]">{l}</span><span className="text-[10px] sm:text-xs font-bold text-[#8b7355]">{v}</span></div>
-              <div className="w-full bg-[#e0d8cf] rounded-full h-1.5 sm:h-2"><div className="bg-[#8b7355] h-1.5 sm:h-2 rounded-full transition-all" style={{ width: `${p}%` }} /></div>
+          {
+            l: 'Study Time',
+            v: studyHoursValue,
+            p: studyTimeProgress,
+            barClass: 'bg-gradient-to-r from-[#8b7355] to-[#6b5847]',
+          },
+          {
+            l: 'Attendance',
+            v: attendanceValue,
+            p: attendanceProgress,
+            barClass: 'bg-gradient-to-r from-[#a68967] to-[#4a3728]',
+          },
+        ].map(({ l, v, p, barClass }) => (
+          <div key={l}>
+            <div className="mb-1.5 flex items-center justify-between text-xs">
+              <span className="font-semibold text-[#4a3728]">{l}</span>
+              <span className="font-bold tabular-nums text-[#6b5847]">{v}</span>
             </div>
-          ))}
+            <div
+              className="h-1.5 w-full overflow-hidden rounded-full bg-[#efe7de]"
+              role="progressbar"
+              aria-valuenow={Math.round(p)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={l}
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${barClass}`}
+                style={{ width: `${p}%` }}
+              />
+            </div>
+          </div>
+        ))}
       </div>
-      <div className="px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
-        <div className="text-[10px] sm:text-xs text-[#6b5847] flex items-center gap-1">
-          <Clock size={10} className="sm:w-3 sm:h-3 inline flex-shrink-0" />
+
+      {/* Card Footer */}
+      <div className="mt-auto flex items-center justify-between gap-3 rounded-b-2xl border-t border-[#efe7de] bg-[#fdfaf7] px-4 sm:px-5 py-3">
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px] sm:text-xs text-[#6b5847]">
+          <Clock size={12} className="flex-shrink-0 text-[#8b7355]" />
           <span className="truncate">
             {group.lastActive
               ? `Active ${group.lastActive}`
               : group.updatedAt
                 ? `Updated ${new Date(group.updatedAt).toLocaleDateString()}`
-                : 'Recently active'
-            }
+                : 'Recently active'}
           </span>
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-          <button
-            onClick={(e) => { e.stopPropagation(); onOpenClick(group); }}
-            className="px-2 sm:px-3 py-1 sm:py-1.5 bg-[#4a3728] hover:bg-[#3a2a1e] text-white rounded-lg text-[10px] sm:text-xs font-semibold transition-all flex items-center gap-1"
-          >
-            Open <ArrowRight size={12} className="sm:w-[14px] sm:h-[14px]" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onOpenClick(group); }}
+          className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-xl bg-[#4a3728] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-150 hover:bg-[#3a2a1e] hover:shadow active:scale-[0.98]"
+        >
+          Open Group
+          <ArrowRight size={13} className="transition-transform duration-150 group-hover:translate-x-0.5" />
+        </button>
       </div>
-    </div>
+    </article>
   );
 });
 
@@ -1080,78 +1146,177 @@ export default function MyGroups() {
   });
   const memberCount: number = sortedMembers.length || detailsGroup?.currentMemberCount || 0;
 
-  return (
-    <div className="min-h-screen w-full py-3 sm:py-4 md:py-6 lg:py-8">
-      <div className={STUDY_PAGE_WRAP}>
-        <div className="mb-4 sm:mb-6 md:mb-8">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-[#4a3728] mb-1 sm:mb-2">My Study Groups</h1>
-          <p className="text-sm sm:text-base text-[#6b5847]">Manage and track your study groups</p>
-        </div>
+  const formatCompactMetric = (value: number): string | number =>
+    Number.isInteger(value) ? value : Number(value.toFixed(1));
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 md:gap-4 mb-4 sm:mb-6 md:mb-8">
-          {[
-            { Icon: Users, v: stats.totalGroups, l: 'Total Groups', extra: '' },
-            { Icon: Crown, v: stats.createdGroups, l: 'Created', extra: '' },
-            { Icon: UserPlus, v: stats.joinedGroups, l: 'Joined', extra: '' },
-            { Icon: Clock, v: `${stats.totalStudyHours}h`, l: 'Study Hours', extra: '' },
-            { Icon: Award, v: `${stats.avgAttendance}%`, l: 'Avg Attendance', extra: 'col-span-2 sm:col-span-1' },
-          ].map(({ Icon, v, l, extra }) => (
-            <div key={l} className={`bg-white rounded-lg sm:rounded-xl p-2.5 sm:p-3 md:p-4 border-2 border-[#e0d8cf] hover:border-[#8b7355] transition-all ${extra}`}>
-              <div className="flex items-center gap-2 sm:gap-3">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 bg-[#8b7355] rounded-lg flex items-center justify-center flex-shrink-0"><Icon className="text-white" size={16} /></div>
-                <div className="min-w-0"><div className="text-xl sm:text-2xl font-bold text-[#4a3728]">{v}</div><div className="text-[10px] sm:text-xs text-[#6b5847] truncate">{l}</div></div>
+  const statCards = [
+    { Icon: Users, v: stats.totalGroups, l: 'Total Groups', extra: '' },
+    { Icon: Crown, v: stats.createdGroups, l: 'Created', extra: '' },
+    { Icon: UserPlus, v: stats.joinedGroups, l: 'Joined', extra: '' },
+    { Icon: Clock, v: `${formatCompactMetric(stats.totalStudyHours)}h`, l: 'Study Hours', extra: '' },
+    { Icon: Award, v: `${formatCompactMetric(stats.avgAttendance)}%`, l: 'Avg Attendance', extra: 'col-span-2 sm:col-span-1' },
+  ];
+
+  const filterTabs = [
+    { id: 'all', label: 'All Groups', count: stats.totalGroups, Icon: null },
+    { id: 'created', label: 'Created', count: stats.createdGroups, Icon: Crown },
+    { id: 'joined', label: 'Joined', count: stats.joinedGroups, Icon: UserPlus },
+  ] as const;
+
+  return (
+    <div className="min-h-full w-full bg-gradient-to-b from-[#f7f3ee] via-[#f5efe8] to-[#efe7dd]/60 pt-8 sm:pt-9 lg:pt-10 pb-20 lg:pb-10">
+      <div className={STUDY_PAGE_WRAP}>
+        {/* Page Header */}
+        <header className="mb-6 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="flex min-w-0 flex-col items-start gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#8b7355]/20 bg-white/90 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#6b5847] shadow-sm backdrop-blur-sm">
+              <Layers size={12} className="text-[#8b7355]" />
+              <span>Study Workspace</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.025em] text-[#3a2a1e] leading-tight">
+              My Study Groups
+            </h1>
+            <p className="max-w-xl text-xs sm:text-sm leading-relaxed text-[#6b5847]">
+              Manage your study rooms, track attendance, and monitor daily study progress.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => router.push('/study/groups')}
+            className="inline-flex h-9 sm:h-10 shrink-0 items-center justify-center gap-1.5 self-start sm:self-center rounded-xl border border-[#dfd5ca] bg-white px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-[#4a3728] shadow-sm transition-all duration-200 hover:border-[#8b7355] hover:bg-[#faf5ef] active:scale-[0.98]"
+          >
+            <Compass size={15} className="text-[#8b7355]" />
+            <span>Explore Groups</span>
+          </button>
+        </header>
+
+        {/* Statistics Cards */}
+        <section
+          aria-label="Study group statistics"
+          className="mb-5 sm:mb-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5"
+        >
+          {statCards.map(({ Icon, v, l, extra }) => (
+            <div
+              key={l}
+              className={`flex h-full flex-col justify-between rounded-2xl border border-[#e6ddd3] bg-gradient-to-br from-white via-[#fdfaf7] to-[#f6ede5] p-3.5 sm:p-4 shadow-[0_2px_10px_-4px_rgba(74,55,40,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8b7355]/60 hover:shadow-[0_10px_24px_-10px_rgba(74,55,40,0.16)] ${extra}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-[11px] sm:text-xs font-semibold text-[#6b5847]">
+                  {l}
+                </span>
+                <div className="flex h-7 w-7 sm:h-8 sm:w-8 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#8b7355] to-[#6b5847] text-white shadow-sm">
+                  <Icon size={14} className="sm:h-[15px] sm:w-[15px]" />
+                </div>
+              </div>
+              <div className="mt-2.5 text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-[#3a2a1e]">
+                {v}
               </div>
             </div>
           ))}
-        </div>
+        </section>
 
-        {/* Filter Bar */}
-        <div className="bg-white rounded-lg sm:rounded-xl p-3 sm:p-4 mb-4 sm:mb-6 border-2 border-[#e0d8cf]">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
-            <div className="flex gap-1.5 sm:gap-2 overflow-x-auto">
-              <button onClick={() => setActiveTab("all")} className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all whitespace-nowrap ${activeTab === "all" ? "bg-gradient-to-r from-[#8b7355] to-[#6b5847] text-white shadow-md" : "bg-[#f6ede8] text-[#4a3728] hover:bg-[#e0d8cf]"}`}>
-                All Groups ({stats.totalGroups})
-              </button>
-              <button onClick={() => setActiveTab("created")} className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center gap-1 whitespace-nowrap ${activeTab === "created" ? "bg-gradient-to-r from-[#8b7355] to-[#6b5847] text-white shadow-md" : "bg-[#f6ede8] text-[#4a3728] hover:bg-[#e0d8cf]"}`}>
-                <Crown size={14} className="sm:w-4 sm:h-4" />
-                <span className="hidden xs:inline">Created ({stats.createdGroups})</span>
-                <span className="xs:hidden">({stats.createdGroups})</span>
-              </button>
-              <button onClick={() => setActiveTab("joined")} className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center gap-1 whitespace-nowrap ${activeTab === "joined" ? "bg-gradient-to-r from-[#8b7355] to-[#6b5847] text-white shadow-md" : "bg-[#f6ede8] text-[#4a3728] hover:bg-[#e0d8cf]"}`}>
-                <UserPlus size={14} className="sm:w-4 sm:h-4" />
-                <span className="hidden xs:inline">Joined ({stats.joinedGroups})</span>
-                <span className="xs:hidden">({stats.joinedGroups})</span>
-              </button>
+        {/* Filters & Search */}
+        <section
+          aria-label="Filter and search study groups"
+          className="mb-5 sm:mb-6 rounded-2xl border border-[#e6ddd3] bg-white p-2 sm:p-2.5 shadow-[0_2px_10px_-4px_rgba(74,55,40,0.06)]"
+        >
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            {/* Segmented Tabs */}
+            <div
+              role="tablist"
+              aria-label="Filter groups by membership"
+              className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[#e6ddd3]/80 bg-[#f3ebe2] p-1"
+            >
+              {filterTabs.map(({ id, label, count, Icon }) => {
+                const isActive = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveTab(id)}
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold transition-all duration-150 ${
+                      isActive
+                        ? 'bg-[#4a3728] text-white shadow-sm'
+                        : 'text-[#5c4636] hover:bg-white/65 hover:text-[#3a2a1e]'
+                    }`}
+                  >
+                    {Icon && <Icon size={13} className={isActive ? 'text-[#e8d5c0]' : 'text-[#8b7355]'} />}
+                    <span>{label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums leading-none ${
+                        isActive ? 'bg-white/20 text-white' : 'bg-[#e4d9cd] text-[#5c4636]'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            <div className="flex-1 relative">
-              <input type="text" placeholder="Search groups..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pl-3 sm:pl-4 pr-8 sm:pr-10 py-1.5 sm:py-2 border-2 border-[#e0d8cf] rounded-lg focus:border-[#8b7355] focus:ring-2 focus:ring-[#8b7355]/30 outline-none text-xs sm:text-sm" />
-              <Search className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-[#6b5847] pointer-events-none" size={16} />
+
+            {/* Search Input */}
+            <div className="relative flex-1 sm:max-w-xs md:max-w-sm lg:max-w-md">
+              <Search
+                size={15}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8b7355]"
+              />
+              <input
+                type="text"
+                aria-label="Search study groups"
+                placeholder="Search by group name or description..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9 sm:h-10 w-full rounded-xl border border-[#e6ddd3] bg-[#faf7f4] pl-9 pr-9 text-xs sm:text-sm text-[#3a2a1e] placeholder:text-[#9c8777] outline-none transition-all focus:border-[#8b7355] focus:bg-white focus:ring-2 focus:ring-[#8b7355]/15"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#8b7355] transition-colors hover:bg-[#efe7de] hover:text-[#3a2a1e]"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Groups Grid */}
         {myGroupsLoading && groups.length === 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 md:gap-6 animate-pulse" aria-label="Loading your groups">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 animate-pulse" aria-label="Loading your groups">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="bg-white rounded-xl border-2 border-[#e0d8cf] p-4 space-y-4">
-                <div className="space-y-2">
-                  <div className="h-5 w-1/2 rounded bg-[#e0d8cf]" />
-                  <div className="h-3 w-3/4 rounded bg-[#e8e0d7]" />
+              <div key={i} className="overflow-hidden rounded-2xl border border-[#e6ddd3] bg-white">
+                <div className="border-b border-[#efe7de] bg-[#f8f2ec] p-4 sm:p-5 space-y-2.5">
+                  <div className="h-5 w-1/2 rounded-md bg-[#e4d9cd]" />
+                  <div className="h-3.5 w-3/4 rounded-md bg-[#ece3da]" />
+                  <div className="flex gap-1.5 pt-1">
+                    <div className="h-5 w-16 rounded-md bg-white/80" />
+                    <div className="h-5 w-16 rounded-md bg-white/80" />
+                    <div className="h-5 w-20 rounded-md bg-white/80" />
+                  </div>
                 </div>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-4 gap-2 border-b border-[#efe7de] p-4 sm:p-5">
                   {[0, 1, 2, 3].map((j) => (
-                    <div key={j} className="h-10 rounded-lg bg-[#f6ede8]" />
+                    <div key={j} className="h-12 rounded-xl bg-[#faf7f4]" />
                   ))}
                 </div>
-                <div className="h-8 rounded-lg bg-[#f6ede8]" />
+                <div className="space-y-3 p-4 sm:p-5">
+                  <div className="h-3 w-full rounded-full bg-[#efe7de]" />
+                  <div className="h-3 w-full rounded-full bg-[#efe7de]" />
+                </div>
+                <div className="flex items-center justify-between border-t border-[#efe7de] bg-[#fdfaf7] px-5 py-3">
+                  <div className="h-3 w-24 rounded bg-[#e8dfd5]" />
+                  <div className="h-7 w-24 rounded-xl bg-[#e4d9cd]" />
+                </div>
               </div>
             ))}
           </div>
         ) : filteredGroups.length > 0 ? (
-          < div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-3 sm:gap-4 md:gap-6">
-           
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             {filteredGroups.map((group) => (
               <GroupCard
                 key={group.groupId}
@@ -1167,13 +1332,37 @@ export default function MyGroups() {
             ))}
           </div>
         ) : (
-          <div className="bg-white rounded-lg sm:rounded-xl p-8 sm:p-12 text-center border-2 border-[#e0d8cf]">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-[#f6ede8] rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4"><Users size={32} className="sm:w-10 sm:h-10 text-[#8b7355]" /></div>
-            <h3 className="text-lg sm:text-xl font-bold text-[#4a3728] mb-2">No groups found</h3>
-            <p className="text-sm sm:text-base text-[#6b5847] mb-3 sm:mb-4">
-              {searchQuery ? "Try adjusting your search query" : activeTab === "created" ? "You haven't created any groups yet" : "You haven't joined any groups yet"}
+          <div className="rounded-2xl border border-[#e6ddd3] bg-white p-8 sm:p-12 text-center shadow-[0_2px_12px_-4px_rgba(74,55,40,0.06)]">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#e6ddd3] bg-gradient-to-br from-[#faf5ef] to-[#f1e6da]">
+              <Users size={28} className="text-[#8b7355]" />
+            </div>
+            <h3 className="text-lg sm:text-xl font-bold text-[#3a2a1e]">No groups found</h3>
+            <p className="mx-auto mt-1.5 max-w-md text-xs sm:text-sm text-[#6b5847]">
+              {searchQuery
+                ? 'No study groups matched your search. Try a different keyword or clear the filter.'
+                : activeTab === 'created'
+                  ? "You haven't created any study groups yet."
+                  : "You haven't joined any study groups yet."}
             </p>
-            <button className="px-4 sm:px-6 py-2 bg-gradient-to-r from-[#8b7355] to-[#6b5847] hover:from-[#6b5847] hover:to-[#4a3728] text-white rounded-lg font-semibold transition-all shadow-lg hover:shadow-xl text-sm sm:text-base">Browse Groups</button>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#dfd5ca] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#4a3728] transition-all hover:border-[#8b7355] hover:bg-[#faf5ef]"
+                >
+                  Clear Search
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => router.push('/study/groups')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#6b5847] to-[#4a3728] px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition-all hover:from-[#5c4a3b] hover:to-[#3a2a1e] hover:shadow"
+              >
+                <Compass size={15} />
+                Browse Groups
+              </button>
+            </div>
           </div>
         )}
 
