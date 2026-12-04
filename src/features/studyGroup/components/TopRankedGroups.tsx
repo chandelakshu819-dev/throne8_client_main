@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { TrendingUp, Users, Award, Crown, ChevronDown, X, LogOut } from "lucide-react";
+import { TrendingUp, Users, Award, Crown, ChevronDown, X } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectJoinLoading, selectTopRankedGroups, selectTopRankedGroupsLoading } from "@/hooks/studyGroup/features/groups/groupsSlice";
 import { useGroupData } from "@/features/study-group/hooks/useGroupData";
 import SkeletonLoader from "@/app/loading";
-import { joinGroupThunk, sendJoinRequestThunk, leaveGroupThunk } from "@/hooks/studyGroup/features/groups/group.thunks";
+import { joinGroupThunk, sendJoinRequestThunk } from "@/hooks/studyGroup/features/groups/group.thunks";
 import JoinGroupModal from "@/features/study-group/modals/joinGroupModal";
 import StudyGroupService from "@/lib/api/studyGroup.service"; // <-- adjust path if yours differs
 import {
@@ -23,20 +23,15 @@ const TopRankedCard = ({
   onJoinClick,
   getUserInfo,
   isRequested,
-  onLeave,
 }: {
   group: any;
   isRequested: boolean; // join request already sent (pending approval)
   onJoinClick: (group: any) => void;
   getUserInfo: (userId: string) => any;
-  onLeave: (group: any) => Promise<void>; // throws an Error with a message if leaving fails
 }) => {
   const router = useRouter();
   const [imgFailed, setImgFailed] = useState(false);
   const [showOpenConfirm, setShowOpenConfirm] = useState(false);
-  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const [leaveError, setLeaveError] = useState<string | null>(null);
 
   // Group details popup (opens when the card is clicked)
   const [showDetails, setShowDetails] = useState(false);
@@ -47,32 +42,15 @@ const TopRankedCard = ({
 
   // Close popups with the Escape key (confirmation first, then details)
   useEffect(() => {
-    if (!showOpenConfirm && !showDetails && !showLeaveConfirm) return;
+    if (!showOpenConfirm && !showDetails) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (showLeaveConfirm) {
-        if (!leaving) setShowLeaveConfirm(false);
-      } else if (showOpenConfirm) setShowOpenConfirm(false);
+      if (showOpenConfirm) setShowOpenConfirm(false);
       else setShowDetails(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showOpenConfirm, showDetails, showLeaveConfirm, leaving]);
-
-  const handleLeaveConfirm = async () => {
-    if (leaving) return;
-    setLeaving(true);
-    setLeaveError(null);
-    try {
-      await onLeave(group);
-      setShowLeaveConfirm(false);
-      setShowDetails(false);
-    } catch (err: any) {
-      setLeaveError(err?.message || "Could not leave the group. Please try again.");
-    } finally {
-      setLeaving(false);
-    }
-  };
+  }, [showOpenConfirm, showDetails]);
 
   // Goes straight to the group room (no confirmation)
   const openRoom = () => {
@@ -279,13 +257,13 @@ const TopRankedCard = ({
               group.isMember
                 ? "border border-[#4a3728]/30 bg-[#faf6f0] text-[#4a3728] hover:border-[#4a3728] hover:bg-[#4a3728] hover:text-white"
                 : isRequested
-                  ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                  ? "border border-amber-200 bg-amber-50 text-amber-700"
                 : isFull
                   ? "bg-gray-100 text-gray-400"
                   : "bg-[#4a3728] text-white shadow-xs hover:bg-[#3a2a1e] hover:shadow-sm active:scale-[0.99]"
             }`}
           >
-            {group.isMember ? "Open Group" : isRequested ? "✓ Request Sent" : isFull ? "Full" : "Join Group"}
+            {group.isMember ? "Open Group" : isRequested ? "Requested" : isFull ? "Full" : "Join Group"}
           </button>
         </div>
       </div>
@@ -434,19 +412,7 @@ const TopRankedCard = ({
                 )}
               </div>
 
-              <div className="mt-5 flex items-center justify-end gap-2">
-                {group.isMember && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLeaveError(null);
-                      setShowLeaveConfirm(true);
-                    }}
-                    className="mr-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
-                  >
-                    <LogOut size={14} /> Leave
-                  </button>
-                )}
+              <div className="mt-5 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowDetails(false)}
@@ -465,13 +431,9 @@ const TopRankedCard = ({
                       onJoinClick(group);
                     }
                   }}
-                  className={`rounded-lg px-5 py-2 text-sm font-bold disabled:cursor-not-allowed ${
-                    isRequested && !group.isMember
-                      ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
-                      : "bg-[#4a3728] text-white hover:bg-[#3a2a1e] disabled:opacity-50"
-                  }`}
+                  className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {group.isMember ? "Open Group" : isRequested ? "✓ Request Sent" : isFull ? "Full" : "Join Group"}
+                  {group.isMember ? "Open Group" : isRequested ? "Requested" : isFull ? "Full" : "Join Group"}
                 </button>
               </div>
             </div>
@@ -512,54 +474,6 @@ const TopRankedCard = ({
                   className="rounded-lg bg-[#4a3728] px-4 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
                 >
                   Yes, open
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
-
-      {/* Leave confirmation popup */}
-      {showLeaveConfirm &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[210] flex items-center justify-center bg-black/50 p-4"
-            onClick={() => !leaving && setShowLeaveConfirm(false)}
-          >
-            <div
-              role="alertdialog"
-              aria-modal="true"
-              aria-label="Confirm leave group"
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-white p-5 shadow-2xl"
-            >
-              <h3 className="text-base font-bold text-[#4a3728]">Leave this group?</h3>
-              <p className="mt-1 text-sm text-[#6b5847]">
-                You&apos;re about to leave <b>{group.title}</b>. It will be removed from My Groups
-                {group.visibility === "private" ? ", and you will need a new request or code to join again" : ""}.
-              </p>
-              {isCreator && (
-                <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  You are the admin of this group. Leaving may affect the other members.
-                </p>
-              )}
-              {leaveError && <p className="mt-2 text-xs font-medium text-red-600">{leaveError}</p>}
-              <div className="mt-5 flex justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={leaving}
-                  onClick={() => setShowLeaveConfirm(false)}
-                  className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8] disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={leaving}
-                  onClick={handleLeaveConfirm}
-                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {leaving ? "Leaving..." : "Yes, leave"}
                 </button>
               </div>
             </div>
@@ -658,24 +572,6 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
     }
   };
 
-  // Leave a group (member or admin). The card shows the error if this throws.
-  const handleLeave = async (group: any) => {
-    const result = await dispatch(leaveGroupThunk(group.groupId || ''));
-    if (!leaveGroupThunk.fulfilled.match(result)) {
-      throw new Error((result.payload as string) || 'Failed to leave group');
-    }
-    setTopThreeGroups(prev =>
-      prev.map(g => g.groupId === group.groupId ? { ...g, isMember: false, isCreator: false } : g)
-    );
-    setRequestedIds(prev => {
-      const next = new Set(prev);
-      next.delete(group.groupId);
-      return next;
-    });
-    setJoinSuccess('You left the group');
-    setTimeout(() => setJoinSuccess(null), 3000);
-  };
-
   const handleRequestAccess = async (message: string) => {
     if (!joinModalGroup) return;
     const result = await dispatch(
@@ -768,7 +664,7 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
       <div className="mx-auto grid w-full max-w-7xl grid-cols-1 justify-items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {displayedGroups.map(group => (
           <div key={group.id} className="h-full">
-            <TopRankedCard group={group} onJoinClick={handleJoinClick} getUserInfo={getUserInfo} isRequested={isRequested(group)} onLeave={handleLeave} />
+            <TopRankedCard group={group} onJoinClick={handleJoinClick} getUserInfo={getUserInfo} isRequested={isRequested(group)} />
           </div>
         ))}
       </div>
@@ -796,13 +692,7 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
           onJoin={handlePrivateJoin}
           onRequest={handleRequestAccess}
           isLoading={joinLoading}
-          // Right after sending, don't pass the cached request: the modal would flip to the
-          // amber "Request Already Sent" state instead of showing its own "Request Sent!" success.
-          existingRequest={
-            requestedIds.has(joinModalGroup.groupId || '')
-              ? undefined
-              : getJoinRequestForGroup(joinModalGroup.groupId || '')
-          }
+          existingRequest={joinModalGroup ? getJoinRequestForGroup(joinModalGroup.groupId || '') : null}
         />
       )}
     </section>

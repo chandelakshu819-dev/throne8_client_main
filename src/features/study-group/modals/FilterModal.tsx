@@ -4,14 +4,13 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X, Globe, Users, Search,
   TrendingUp, Lock, Loader2, SlidersHorizontal,
-  CheckCircle2, Crown, ChevronDown, LogOut,
+  CheckCircle2, Crown, ChevronDown,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/core/store/store.hooks';
 import {
   searchGroupsThunk,
   joinGroupThunk,
   sendJoinRequestThunk,
-  leaveGroupThunk,
 } from '@/hooks/studyGroup/features/groups/group.thunks';
 import {
   selectSearchResults,
@@ -154,14 +153,12 @@ const Detail = ({ label, value }: { label: string; value: React.ReactNode }) => 
 const ResultCard = ({
   group,
   joiningGroupId,
-  isRequested,
   onJoin,
   onOpen,
   onSelect,
 }: {
   group:          any;
   joiningGroupId: string | null;
-  isRequested:    boolean;        // join request already sent (pending approval)
   onJoin:         (group: any) => void;
   onOpen:         (group: any) => void;   // Open button → confirmation popup
   onSelect:       (group: any) => void;   // Row click → details
@@ -221,11 +218,9 @@ const ResultCard = ({
           e.stopPropagation(); // don't also trigger the row's details click
           isMember ? onOpen(group) : onJoin(group);
         }}
-        disabled={(isFull && !isMember) || isJoining || (isRequested && !isMember)}
-        className={`inline-flex w-24 flex-shrink-0 items-center justify-center rounded-lg py-1.5 text-xs font-bold transition ${
-          isRequested && !isMember
-            ? 'cursor-not-allowed border border-emerald-200 bg-emerald-50 text-emerald-700'
-            : isFull && !isMember
+        disabled={(isFull && !isMember) || isJoining}
+        className={`inline-flex w-20 flex-shrink-0 items-center justify-center rounded-lg py-1.5 text-xs font-bold transition ${
+          isFull && !isMember
             ? 'cursor-not-allowed bg-gray-100 text-gray-400'
             : isMember
             ? 'border border-[#d4c4b5] bg-white text-[#4a3728] hover:bg-[#f6ede8]'
@@ -236,8 +231,6 @@ const ResultCard = ({
           ? <Loader2 className="h-3 w-3 animate-spin" />
           : isMember
           ? <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3" />Open</span>
-          : isRequested
-          ? <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3" />Requested</span>
           : isFull ? 'Full' : 'Join'
         }
       </button>
@@ -259,9 +252,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     getUserInfoSync,
     groupMembers: detailsMembers,
     isLoadingGroupMembers: detailsMembersLoading,
-    getJoinRequestForGroup,
-    addJoinRequestToCache,
-  } = useGroupData() as any;
+  } = useGroupData();
 
   const searchResults  = useAppSelector(selectSearchResults);
   const searchLoading  = useAppSelector(selectSearchResultsLoading);
@@ -273,20 +264,6 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   const [detailsGroup, setDetailsGroup]     = useState<any | null>(null); // details popup
   const [confirmGroup, setConfirmGroup]     = useState<any | null>(null); // "Open this group?" popup
   const [showMembers, setShowMembers]       = useState(false); // "View members" accordion
-  const [requestedIds, setRequestedIds]     = useState<Set<string>>(new Set()); // join requests sent this session
-  const [leaveGroup, setLeaveGroup]       = useState<any | null>(null); // "Leave this group?" popup
-  const [leaving, setLeaving]               = useState(false);
-  const [leaveError, setLeaveError]         = useState<string | null>(null);
-  const [leftIds, setLeftIds]               = useState<Set<string>>(new Set()); // groups left this session
-  const closeJoinTimer                      = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  // Clear the auto-close timer if the modal unmounts
-  useEffect(() => () => clearTimeout(closeJoinTimer.current), []);
-
-  // True when a join request for this group is already pending
-  const isRequested = (group: any): boolean =>
-    requestedIds.has(group.groupId) ||
-    getJoinRequestForGroup?.(group.groupId)?.status === 'pending';
 
   // Collapse the members list and load member/user info whenever a different group is opened
   useEffect(() => {
@@ -330,14 +307,13 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (leaveGroup)        { if (!leaving) setLeaveGroup(null); }
-      else if (confirmGroup) setConfirmGroup(null);
+      if (confirmGroup)      setConfirmGroup(null);
       else if (detailsGroup) setDetailsGroup(null);
       else                   onClose();
     };
     if (isOpen) window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [isOpen, onClose, confirmGroup, detailsGroup, leaveGroup, leaving]);
+  }, [isOpen, onClose, confirmGroup, detailsGroup]);
 
   const toggleCategory = (val: string) => {
     setFilters(prev => ({
@@ -349,41 +325,10 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   };
 
   const handleJoin = async (group: any) => {
-    if (isRequested(group)) return; // already requested, nothing to do
     if (group.visibility === 'private') {
       setJoinModalGroup(group);
     } else {
-      const result = await dispatch(joinGroupThunk({ groupId: group.groupId }));
-      if (joinGroupThunk.fulfilled.match(result)) {
-        // joined again after leaving earlier in this session
-        setLeftIds(prev => {
-          const next = new Set(prev);
-          next.delete(group.groupId);
-          return next;
-        });
-      }
-    }
-  };
-
-  // Leave a group (member or admin). The thunk removes it from My Groups in the store.
-  const handleLeaveConfirm = async () => {
-    if (!leaveGroup || leaving) return;
-    setLeaving(true);
-    setLeaveError(null);
-    const result = await dispatch(leaveGroupThunk(leaveGroup.groupId));
-    setLeaving(false);
-    if (leaveGroupThunk.fulfilled.match(result)) {
-      const id = leaveGroup.groupId;
-      setLeftIds(prev => new Set(prev).add(id));
-      setRequestedIds(prev => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-      setLeaveGroup(null);
-      setDetailsGroup(null);
-    } else {
-      setLeaveError((result.payload as string) || 'Could not leave the group. Please try again.');
+      await dispatch(joinGroupThunk({ groupId: group.groupId }));
     }
   };
 
@@ -396,30 +341,6 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     if (!sendJoinRequestThunk.fulfilled.match(result)) {
       throw new Error((result.payload as string) || 'Failed to send request');
     }
-
-    const groupId = joinModalGroup.groupId;
-
-    // Remember the request so the button shows "Requested"
-    setRequestedIds(prev => new Set(prev).add(groupId));
-    const payload: any = result.payload;
-    addJoinRequestToCache?.({
-      _id: '',
-      joinRequestId: payload?.joinRequestId,
-      groupId,
-      userId: '',
-      message,
-      status: 'pending',
-      respondedAt: null,
-      respondedBy: null,
-      rejectionReason: null,
-      expiresAt: payload?.expiresAt,
-      createdAt: payload?.createdAt,
-      updatedAt: payload?.createdAt,
-    });
-
-    // Let the "Request Sent!" message show briefly, then close the popup on its own
-    clearTimeout(closeJoinTimer.current);
-    closeJoinTimer.current = setTimeout(() => setJoinModalGroup(null), 2000);
   };
 
   // Step 1: "Open" clicked (list row OR details popup) → ask for confirmation first
@@ -655,9 +576,8 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                     {searchResults.map(group => (
                       <ResultCard
                         key={group.groupId}
-                        group={leftIds.has(group.groupId) ? { ...group, isMember: false } : group}
+                        group={group}
                         joiningGroupId={joiningGroupId}
-                        isRequested={isRequested(group)}
                         onJoin={handleJoin}
                         onOpen={handleOpen}
                         onSelect={setDetailsGroup}
@@ -695,20 +615,12 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
           onClose={() => setJoinModalGroup(null)}
           onRequest={handleRequestAccess}
           isLoading={joiningGroupId === joinModalGroup?.groupId}
-          // Right after sending, don't pass the cached request: the modal would flip to the
-          // amber "Request Already Sent" state instead of showing its own "Request Sent!" success.
-          existingRequest={
-            requestedIds.has(joinModalGroup.groupId)
-              ? undefined
-              : getJoinRequestForGroup?.(joinModalGroup.groupId)
-          }
         />
       )}
 
       {/* ── Group details popup (matches My Groups card) ── */}
       {detailsGroup && (() => {
         const g = detailsGroup;
-        const isMemberOfG = !!g.isMember && !leftIds.has(g.groupId);
         const isMe = (id?: string) => !!id && id === user?.userId;
 
         // Admin
@@ -841,25 +753,14 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
               </div>
 
               {/* Actions */}
-              <div className="mt-5 flex items-center justify-end gap-2">
-                {isMemberOfG && (
-                  <button
-                    onClick={() => {
-                      setLeaveError(null);
-                      setLeaveGroup(g);
-                    }}
-                    className="mr-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
-                  >
-                    <LogOut className="h-4 w-4" /> Leave
-                  </button>
-                )}
+              <div className="mt-5 flex justify-end gap-2">
                 <button
                   onClick={() => setDetailsGroup(null)}
                   className="rounded-lg px-5 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
                 >
                   Close
                 </button>
-                {isMemberOfG && (
+                {g.isMember && (
                   <button
                     onClick={() => handleOpenDirect(g)}   // opens directly, no confirmation
                     className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white shadow-sm hover:bg-[#6b4e3d]"
@@ -902,50 +803,6 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                 className="rounded-lg bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] px-4 py-2 text-sm font-bold text-white shadow-sm"
               >
                 Yes, open
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Leave confirmation popup ── */}
-      {leaveGroup && (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4"
-          onClick={() => !leaving && setLeaveGroup(null)}
-        >
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-label="Confirm leave group"
-            className="w-full max-w-sm rounded-2xl border border-[#ece3da] bg-white p-5 shadow-2xl"
-            onClick={e => e.stopPropagation()}
-          >
-            <h3 className="text-base font-bold text-[#2a1810]">Leave this group?</h3>
-            <p className="mt-1 text-sm text-[#6b5847]">
-              You're about to leave <b>{leaveGroup.title}</b>. It will be removed from My Groups
-              {leaveGroup.visibility === 'private' ? ', and you will need a new request or code to join again' : ''}.
-            </p>
-            {(leaveGroup.isCreator === true || leaveGroup.memberRole === 'leader') && (
-              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                You are the admin of this group. Leaving may affect the other members.
-              </p>
-            )}
-            {leaveError && <p className="mt-2 text-xs font-medium text-red-600">{leaveError}</p>}
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                disabled={leaving}
-                onClick={() => setLeaveGroup(null)}
-                className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8] disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                disabled={leaving}
-                onClick={handleLeaveConfirm}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {leaving ? 'Leaving...' : 'Yes, leave'}
               </button>
             </div>
           </div>
