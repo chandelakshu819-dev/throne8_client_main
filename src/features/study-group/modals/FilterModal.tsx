@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X, Globe, Users, Search,
   TrendingUp, Lock, Loader2, SlidersHorizontal,
-  CheckCircle2, Crown, ChevronDown,
+  CheckCircle2, Crown, ChevronDown, Clock,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/core/store/store.hooks';
 import {
@@ -153,12 +153,14 @@ const Detail = ({ label, value }: { label: string; value: React.ReactNode }) => 
 const ResultCard = ({
   group,
   joiningGroupId,
+  isRequested,
   onJoin,
   onOpen,
   onSelect,
 }: {
   group:          any;
   joiningGroupId: string | null;
+  isRequested:    boolean;        // join request already sent (pending approval)
   onJoin:         (group: any) => void;
   onOpen:         (group: any) => void;   // Open button → confirmation popup
   onSelect:       (group: any) => void;   // Row click → details
@@ -218,9 +220,11 @@ const ResultCard = ({
           e.stopPropagation(); // don't also trigger the row's details click
           isMember ? onOpen(group) : onJoin(group);
         }}
-        disabled={(isFull && !isMember) || isJoining}
+        disabled={(isFull && !isMember) || isJoining || (isRequested && !isMember)}
         className={`inline-flex w-20 flex-shrink-0 items-center justify-center rounded-lg py-1.5 text-xs font-bold transition ${
-          isFull && !isMember
+          isRequested && !isMember
+            ? 'cursor-not-allowed border border-amber-200 bg-amber-50 text-amber-700'
+            : isFull && !isMember
             ? 'cursor-not-allowed bg-gray-100 text-gray-400'
             : isMember
             ? 'border border-[#d4c4b5] bg-white text-[#4a3728] hover:bg-[#f6ede8]'
@@ -231,6 +235,8 @@ const ResultCard = ({
           ? <Loader2 className="h-3 w-3 animate-spin" />
           : isMember
           ? <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3" />Open</span>
+          : isRequested
+          ? <span className="flex items-center gap-1"><Clock className="h-3 w-3" />Requested</span>
           : isFull ? 'Full' : 'Join'
         }
       </button>
@@ -252,7 +258,9 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     getUserInfoSync,
     groupMembers: detailsMembers,
     isLoadingGroupMembers: detailsMembersLoading,
-  } = useGroupData();
+    getJoinRequestForGroup,
+    addJoinRequestToCache,
+  } = useGroupData() as any;
 
   const searchResults  = useAppSelector(selectSearchResults);
   const searchLoading  = useAppSelector(selectSearchResultsLoading);
@@ -264,6 +272,16 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   const [detailsGroup, setDetailsGroup]     = useState<any | null>(null); // details popup
   const [confirmGroup, setConfirmGroup]     = useState<any | null>(null); // "Open this group?" popup
   const [showMembers, setShowMembers]       = useState(false); // "View members" accordion
+  const [requestedIds, setRequestedIds]     = useState<Set<string>>(new Set()); // join requests sent this session
+  const closeJoinTimer                      = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // Clear the auto-close timer if the modal unmounts
+  useEffect(() => () => clearTimeout(closeJoinTimer.current), []);
+
+  // True when a join request for this group is already pending
+  const isRequested = (group: any): boolean =>
+    requestedIds.has(group.groupId) ||
+    getJoinRequestForGroup?.(group.groupId)?.status === 'pending';
 
   // Collapse the members list and load member/user info whenever a different group is opened
   useEffect(() => {
@@ -325,6 +343,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   };
 
   const handleJoin = async (group: any) => {
+    if (isRequested(group)) return; // already requested, nothing to do
     if (group.visibility === 'private') {
       setJoinModalGroup(group);
     } else {
@@ -341,6 +360,30 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     if (!sendJoinRequestThunk.fulfilled.match(result)) {
       throw new Error((result.payload as string) || 'Failed to send request');
     }
+
+    const groupId = joinModalGroup.groupId;
+
+    // Remember the request so the button shows "Requested"
+    setRequestedIds(prev => new Set(prev).add(groupId));
+    const payload: any = result.payload;
+    addJoinRequestToCache?.({
+      _id: '',
+      joinRequestId: payload?.joinRequestId,
+      groupId,
+      userId: '',
+      message,
+      status: 'pending',
+      respondedAt: null,
+      respondedBy: null,
+      rejectionReason: null,
+      expiresAt: payload?.expiresAt,
+      createdAt: payload?.createdAt,
+      updatedAt: payload?.createdAt,
+    });
+
+    // Let the "Request Sent!" message show briefly, then close the popup on its own
+    clearTimeout(closeJoinTimer.current);
+    closeJoinTimer.current = setTimeout(() => setJoinModalGroup(null), 2000);
   };
 
   // Step 1: "Open" clicked (list row OR details popup) → ask for confirmation first
@@ -578,6 +621,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                         key={group.groupId}
                         group={group}
                         joiningGroupId={joiningGroupId}
+                        isRequested={isRequested(group)}
                         onJoin={handleJoin}
                         onOpen={handleOpen}
                         onSelect={setDetailsGroup}
@@ -615,6 +659,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
           onClose={() => setJoinModalGroup(null)}
           onRequest={handleRequestAccess}
           isLoading={joiningGroupId === joinModalGroup?.groupId}
+          existingRequest={getJoinRequestForGroup?.(joinModalGroup.groupId)}
         />
       )}
 
