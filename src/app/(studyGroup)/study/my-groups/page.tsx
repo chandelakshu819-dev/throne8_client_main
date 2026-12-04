@@ -1014,6 +1014,9 @@ export default function MyGroups() {
   const [deleteTarget, setDeleteTarget] = useState<any | null>(null); // "Delete this group?" popup
   const [deleting, setDeleting] = useState<boolean>(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [leaveTarget, setLeaveTarget] = useState<any | null>(null);   // "Leave this group?" popup
+  const [leaving, setLeaving] = useState<boolean>(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
 
   const handleLeaveGroup = (groupId: string): void => {
     dispatch(leaveGroupThunk(groupId))
@@ -1043,6 +1046,23 @@ export default function MyGroups() {
       setDeleteError(typeof err === 'string' ? err : err?.message || 'Failed to delete group');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  // Leave from the details popup: confirm popup, then leave + refresh
+  const handleConfirmLeave = async (): Promise<void> => {
+    if (!leaveTarget) return;
+    setLeaving(true);
+    setLeaveError(null);
+    try {
+      await dispatch(leaveGroupThunk(leaveTarget.groupId)).unwrap();
+      setLeaveTarget(null);
+      setDetailsGroup(null);
+      dispatch(fetchMyGroupsThunk({ force: true })); // refresh the list
+    } catch (err: any) {
+      setLeaveError(typeof err === 'string' ? err : err?.message || 'Failed to leave group');
+    } finally {
+      setLeaving(false);
     }
   };
 
@@ -1091,16 +1111,17 @@ export default function MyGroups() {
 
   // ESC closes the top-most popup first
   useEffect(() => {
-    if (!detailsGroup && !confirmGroup && !deleteTarget) return;
+    if (!detailsGroup && !confirmGroup && !deleteTarget && !leaveTarget) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (deleteTarget) { if (!deleting) setDeleteTarget(null); }
+      if (leaveTarget) { if (!leaving) setLeaveTarget(null); }
+      else if (deleteTarget) { if (!deleting) setDeleteTarget(null); }
       else if (confirmGroup) setConfirmGroup(null);
       else setDetailsGroup(null);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [detailsGroup, confirmGroup, deleteTarget, deleting]);
+  }, [detailsGroup, confirmGroup, deleteTarget, deleting, leaveTarget, leaving]);
 
   // Load member/user info so the admin and members' names and avatars are available
   useEffect(() => {
@@ -1522,21 +1543,34 @@ export default function MyGroups() {
                 )}
               </div>
 
-              <div className="mt-5 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDetailsGroup(null)}
-                  className="rounded-lg px-5 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenFromDetails(detailsGroup)}
-                  className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
-                >
-                  Open Group
-                </button>
+              {/* Actions: Leave (members only) on the left, Close / Open on the right */}
+              <div className="mt-5 flex items-center justify-between gap-2">
+                {!isGroupLeader(detailsGroup, user?.userId) ? (
+                  <button
+                    type="button"
+                    onClick={() => { setLeaveError(null); setLeaveTarget(detailsGroup); }}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <LogOut size={15} /> Leave Group
+                  </button>
+                ) : <span />}
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDetailsGroup(null)}
+                    className="rounded-lg px-5 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenFromDetails(detailsGroup)}
+                    className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
+                  >
+                    Open Group
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1614,6 +1648,47 @@ export default function MyGroups() {
                   className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
                 >
                   {deleting ? 'Deleting…' : 'Delete group'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Leave confirmation popup (from the details popup) */}
+        {leaveTarget && (
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4"
+            onClick={() => { if (!leaving) setLeaveTarget(null); }}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="Confirm leave group"
+              className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-bold text-red-700">Leave this group?</h3>
+              <p className="mt-1 text-sm text-[#6b5847]">
+                You&apos;ll leave <b>{leaveTarget.title}</b> and lose access to it.
+                {leaveTarget.visibility === 'private' && ' You will need approval or an invite link to join again.'}
+              </p>
+              {leaveError && <p className="mt-2 text-xs font-medium text-red-600">{leaveError}</p>}
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLeaveTarget(null)}
+                  disabled={leaving}
+                  className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8] disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmLeave}
+                  disabled={leaving}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                >
+                  {leaving ? 'Leaving…' : 'Leave group'}
                 </button>
               </div>
             </div>
