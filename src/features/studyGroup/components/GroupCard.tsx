@@ -167,7 +167,14 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
       clearTimeout(closeJoinTimer.current);
       closeJoinTimer.current = setTimeout(() => setJoinModalGroup(null), 2000);
     } else {
-      throw new Error((result.payload as string) || 'Failed to send request');
+      const msg = (result.payload as string) || 'Failed to send request';
+      if (/pending request/i.test(msg)) {
+        // Backend already has a pending request: sync the UI instead of showing an error
+        setRequestSent(true);
+        setJoinModalGroup(null);
+        return;
+      }
+      throw new Error(msg);
     }
   };
 

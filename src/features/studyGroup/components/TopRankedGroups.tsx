@@ -612,7 +612,15 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
       sendJoinRequestThunk({ groupId: joinModalGroup.groupId || '', message })
     );
     if (sendJoinRequestThunk.rejected.match(result)) {
-      throw new Error((result.payload as string) || 'Failed to send request');
+      const msg = (result.payload as string) || 'Failed to send request';
+      if (/pending request/i.test(msg)) {
+        // Backend already has a pending request: sync the UI instead of showing an error
+        const existingId = joinModalGroup.groupId || '';
+        setRequestedIds(prev => new Set(prev).add(existingId));
+        setJoinModalGroup(null);
+        return;
+      }
+      throw new Error(msg);
     }
 
     const groupId = joinModalGroup.groupId || '';
