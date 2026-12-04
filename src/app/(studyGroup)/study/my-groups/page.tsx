@@ -1071,6 +1071,13 @@ export default function MyGroups() {
     handleOpenGroup(group.groupId);
   };
 
+  // Open straight from the details popup (no confirmation)
+  const handleOpenFromDetails = (group: any): void => {
+    setDetailsGroup(null);
+    setConfirmGroup(null);
+    handleOpenGroup(group.groupId);
+  };
+
   // Three-dot menu → Edit opens the management modal on the Settings tab
   const handleEditClick = useCallback((group: Group): void => {
     setSettingsGroup(group);
@@ -1515,13 +1522,20 @@ export default function MyGroups() {
                 )}
               </div>
 
-              <div className="mt-5 flex justify-end">
+              <div className="mt-5 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setDetailsGroup(null)}
-                  className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
+                  className="rounded-lg px-5 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
                 >
                   Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenFromDetails(detailsGroup)}
+                  className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
+                >
+                  Open Group
                 </button>
               </div>
             </div>

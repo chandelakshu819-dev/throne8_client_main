@@ -20,6 +20,8 @@ import {
 import { GroupCategory } from '@/lib/api/studyGroup.service';
 import { useRouter } from 'next/navigation';
 import JoinGroupModal from '@/features/study-group/modals/joinGroupModal';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useGroupData } from '@/features/study-group/hooks/useGroupData';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -243,6 +245,15 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   const router        = useRouter();
   const debounceRef   = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  const { user } = useAuth();
+  // Same hook My Groups uses, so names + avatars match the group cards
+  const {
+    fetchGroupMembers,
+    getUserInfoSync,
+    groupMembers: detailsMembers,
+    isLoadingGroupMembers: detailsMembersLoading,
+  } = useGroupData();
+
   const searchResults  = useAppSelector(selectSearchResults);
   const searchLoading  = useAppSelector(selectSearchResultsLoading);
   const joiningGroupId = useAppSelector(selectJoiningGroupId);
@@ -254,8 +265,12 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   const [confirmGroup, setConfirmGroup]     = useState<any | null>(null); // "Open this group?" popup
   const [showMembers, setShowMembers]       = useState(false); // "View members" accordion
 
-  // Collapse the members list whenever a different group is opened
-  useEffect(() => { setShowMembers(false); }, [detailsGroup]);
+  // Collapse the members list and load member/user info whenever a different group is opened
+  useEffect(() => {
+    setShowMembers(false);
+    if (detailsGroup?.groupId) fetchGroupMembers(detailsGroup.groupId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailsGroup?.groupId]);
 
   // ── Run search whenever filters change ──
   const runSearch = useCallback((f: FilterState) => {
@@ -328,7 +343,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     }
   };
 
-  // Step 1: "Open" clicked → ask for confirmation first
+  // Step 1: "Open" clicked (list row OR details popup) → ask for confirmation first
   const handleOpen = (group: any) => {
     setConfirmGroup(group);
   };
@@ -340,7 +355,14 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     setConfirmGroup(null);
     setDetailsGroup(null);
     onClose();
-    // 👉 Replace this line with whatever your group cards run to open the meet window
+    router.push(`/study/my-groups/${group.groupId}`);
+  };
+
+  // Open straight away (used by the details popup, no confirmation)
+  const handleOpenDirect = (group: any) => {
+    setDetailsGroup(null);
+    setConfirmGroup(null);
+    onClose();
     router.push(`/study/my-groups/${group.groupId}`);
   };
 
@@ -599,13 +621,23 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
       {/* ── Group details popup (matches My Groups card) ── */}
       {detailsGroup && (() => {
         const g = detailsGroup;
-        // ⚠️ Adjust these to your API field names
-        const admin       = g.admin ?? g.leader ?? g.owner ?? null;
-        const adminName   = admin?.name ?? g.adminName ?? g.leaderName ?? 'Unknown';
-        const adminAvatar = admin?.avatarUrl ?? admin?.profilePicture ?? g.adminAvatar;
-        const members: any[] = g.members ?? [];
-        const dailyGoal   = g.dailyGoalHours ?? g.dailyGoal;
-        const minAtt      = g.minAttendance ?? g.attendanceThreshold;
+        const isMe = (id?: string) => !!id && id === user?.userId;
+
+        // Admin
+        const adminInfo: any = g.leaderId ? getUserInfoSync(g.leaderId) : null;
+        const adminName: string = isMe(g.leaderId) ? 'You' : adminInfo?.name || g.leaderName || '—';
+        const adminAvatar: string | undefined = adminInfo?.avatar;
+
+        // Members: leader first, then by join date
+        const sortedMembers: any[] = [...((detailsMembers as any[]) ?? [])].sort((a: any, b: any) => {
+          if (a.role === 'leader' && b.role !== 'leader') return -1;
+          if (b.role === 'leader' && a.role !== 'leader') return 1;
+          return new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime();
+        });
+        const memberCount: number = sortedMembers.length || g.currentMemberCount || 0;
+
+        const dailyGoal = g.goalHours ?? g.dailyGoalHours ?? g.dailyGoal;
+        const minAtt    = g.minAttendancePercent ?? g.minAttendance;
 
         return (
           <div
@@ -643,7 +675,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                     <img src={adminAvatar} alt={adminName} className="h-10 w-10 rounded-full object-cover" />
                   ) : (
                     <div className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-[#8b7355] to-[#4a3728] text-sm font-bold text-white">
-                      {adminName.charAt(0).toUpperCase()}
+                      {adminName === '—' ? 'A' : adminName.charAt(0).toUpperCase()}
                     </div>
                   )}
                   <div>
@@ -668,7 +700,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                     : 'Optional'}
                 />
                 <Detail label="Streak" value={g.streak ?? '—'} />
-                <Detail label="Rank"   value={g.rank ?? '—'} />
+                <Detail label="Rank"   value={g.rank ? `#${g.rank}` : '—'} />
               </dl>
 
               {/* View members */}
@@ -681,7 +713,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                 >
                   <span className="flex items-center gap-2">
                     <Users className="h-4 w-4 text-[#6b5847]" />
-                    View members ({g.currentMemberCount})
+                    {showMembers ? 'Hide members' : 'View members'} ({memberCount})
                   </span>
                   <ChevronDown
                     className={`h-4 w-4 text-[#6b5847] transition-transform ${showMembers ? 'rotate-180' : ''}`}
@@ -689,45 +721,53 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                 </button>
 
                 {showMembers && (
-                  <ul className="max-h-48 space-y-2 overflow-y-auto border-t border-[#ece3da] px-3 py-3">
-                    {members.length === 0 ? (
-                      <li className="text-xs text-[#8b7355]">Member list isn’t available.</li>
-                    ) : members.map((m, i) => (
-                      <li key={m.userId ?? i} className="flex items-center gap-2 text-sm text-[#2a1810]">
-                        <div className="grid h-7 w-7 place-items-center rounded-full bg-[#f3ece4] text-xs font-bold text-[#4a3728]">
-                          {(m.name ?? 'U').charAt(0).toUpperCase()}
-                        </div>
-                        {m.name}
-                      </li>
-                    ))}
+                  <ul className="max-h-56 space-y-2 overflow-y-auto border-t border-[#ece3da] px-3 py-3">
+                    {detailsMembersLoading ? (
+                      <li className="py-2 text-center text-xs text-[#8b7355]">Loading members...</li>
+                    ) : sortedMembers.length === 0 ? (
+                      <li className="py-2 text-center text-xs text-[#8b7355]">Member list isn’t available.</li>
+                    ) : sortedMembers.map((m: any) => {
+                      const info: any = getUserInfoSync(m.userId);
+                      const name: string = isMe(m.userId) ? 'You' : info?.name || 'Member';
+                      return (
+                        <li key={m.userId} className="flex items-center gap-3 text-sm text-[#2a1810]">
+                          {info?.avatar ? (
+                            <img src={info.avatar} alt={name} className="h-9 w-9 flex-shrink-0 rounded-full object-cover" />
+                          ) : (
+                            <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-[#f3ece4] text-xs font-bold text-[#4a3728]">
+                              {name.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold">{name}</p>
+                            <p className="text-[10px] text-[#6b5847]">
+                              {m.role === 'leader' ? '👑 Admin' : 'Member'}
+                              {m.joinedAt ? ` • Joined ${new Date(m.joinedAt).toLocaleDateString()}` : ''}
+                            </p>
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>
 
               {/* Actions */}
               <div className="mt-5 flex justify-end gap-2">
-                {/* {g.isMember ? (
-                  <button
-                    onClick={() => handleOpen(g)}
-                    className="rounded-lg border border-[#d4c4b5] px-5 py-2 text-sm font-bold text-[#4a3728] hover:bg-[#f6ede8]"
-                  >
-                    Open
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => { setDetailsGroup(null); handleJoin(g); }}
-                    disabled={g.capacity - g.currentMemberCount <= 0}
-                    className="rounded-lg border border-[#d4c4b5] px-5 py-2 text-sm font-bold text-[#4a3728] hover:bg-[#f6ede8] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Join
-                  </button>
-                )} */}
                 <button
                   onClick={() => setDetailsGroup(null)}
-                  className="rounded-lg bg-[#4a3728] px-6 py-2 text-sm font-bold text-white shadow-sm hover:bg-[#6b4e3d]"
+                  className="rounded-lg px-5 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
                 >
                   Close
                 </button>
+                {g.isMember && (
+                  <button
+                    onClick={() => handleOpenDirect(g)}   // opens directly, no confirmation
+                    className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white shadow-sm hover:bg-[#6b4e3d]"
+                  >
+                    Open Group
+                  </button>
+                )}
               </div>
             </div>
           </div>

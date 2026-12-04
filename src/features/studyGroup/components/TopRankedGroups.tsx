@@ -436,46 +436,40 @@ const TopRankedCard = ({
           document.body
         )}
 
+      {/* Open confirmation popup (same look as My Groups) */}
       {showOpenConfirm &&
         createPortal(
           <div
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4"
             onClick={() => setShowOpenConfirm(false)}
           >
             <div
-              role="dialog"
+              role="alertdialog"
               aria-modal="true"
-              aria-labelledby="open-group-confirm-title"
+              aria-label="Confirm open group"
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl"
+              className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-white p-5 shadow-2xl"
             >
-              <div className="bg-gradient-to-br from-[#4a3728] to-[#8b6f47] px-6 py-5">
-                <h3 id="open-group-confirm-title" className="text-lg font-bold text-white">
-                  Open study room?
-                </h3>
-                <p className="mt-1 line-clamp-1 text-sm text-white/80">{group.title}</p>
-              </div>
-              <div className="px-6 py-5">
-                <p className="text-sm leading-relaxed text-[#6b5648]">
-                  You are about to enter the study room for this group. Do you want to continue?
-                </p>
-                <div className="mt-5 flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowOpenConfirm(false)}
-                    className="flex-1 rounded-xl border-2 border-[#e0d8cf] bg-white py-2.5 text-sm font-bold text-[#4a3728] transition-colors hover:bg-[#faf5ef]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    autoFocus
-                    onClick={handleConfirmOpen}
-                    className="flex-1 rounded-xl bg-[#4a3728] py-2.5 text-sm font-bold text-white transition-all hover:bg-[#3a281c] active:scale-[0.98]"
-                  >
-                    Open Group
-                  </button>
-                </div>
+              <h3 className="text-base font-bold text-[#4a3728]">Open this group?</h3>
+              <p className="mt-1 text-sm text-[#6b5847]">
+                You&apos;re about to enter the meet for <b>{group.title}</b>.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowOpenConfirm(false)}
+                  className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={handleConfirmOpen}
+                  className="rounded-lg bg-[#4a3728] px-4 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
+                >
+                  Yes, open
+                </button>
               </div>
             </div>
           </div>,
