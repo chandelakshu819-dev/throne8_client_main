@@ -53,6 +53,11 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
   const [joinSuccess, setJoinSuccess] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [showOpenConfirm, setShowOpenConfirm] = useState(false);
+  const [requestSent, setRequestSent] = useState(false); // join request sent from this card
+  const closeJoinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // Clear the auto-close timer if the card unmounts
+  useEffect(() => () => clearTimeout(closeJoinTimer.current), []);
 
   // Group details popup (opens when the card is clicked)
   const [showDetails, setShowDetails] = useState(false);
@@ -80,6 +85,8 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
   const previewMembers = useMemberProfiles(group.memberPreview ?? [], getUserInfo);
 
   const existingRequest = getJoinRequestForGroup(group.groupId);
+  // Join request already sent and waiting for the group leader
+  const isRequested = requestSent || existingRequest?.status === 'pending';
   const isApiGroup = !!group.groupId;
   const isMember = isApiGroup ? (group.isMember ?? false) : false;
   const memberCount = isApiGroup ? group.currentMemberCount : group.members;
@@ -95,6 +102,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
       return;
     }
     if (!isApiGroup) return;
+    if (isRequested) return; // already requested, nothing to do
     if (group.visibility === 'private') {
       setJoinModalGroup(group);
     } else {
@@ -158,6 +166,10 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
         createdAt: result.payload.createdAt,
         updatedAt: result.payload.createdAt,
       });
+      // Button changes to "Requested"; let "Request Sent!" show briefly, then close the popup
+      setRequestSent(true);
+      clearTimeout(closeJoinTimer.current);
+      closeJoinTimer.current = setTimeout(() => setJoinModalGroup(null), 2000);
     } else {
       throw new Error((result.payload as string) || 'Failed to send request');
     }
@@ -448,16 +460,18 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
               e.stopPropagation(); // Join / Open must not also open the details popup
               handleJoinClick();
             }}
-            disabled={(isFull && !isMember) || isThisGroupJoining}
+            disabled={(isFull && !isMember) || isThisGroupJoining || (isRequested && !isMember)}
             className={`mt-auto w-full rounded-xl py-2 text-[13px] font-semibold transition-all duration-150 disabled:cursor-not-allowed ${
-              isFull && !isMember
+              isRequested && !isMember
+                ? 'border border-amber-200 bg-amber-50 text-amber-700'
+                : isFull && !isMember
                 ? 'bg-gray-100 text-gray-400'
                 : isMember
                   ? 'border border-[#4a3728]/30 bg-[#faf6f0] text-[#4a3728] hover:border-[#4a3728] hover:bg-[#4a3728] hover:text-white'
                   : 'bg-[#4a3728] text-white shadow-xs hover:bg-[#3a2a1e] hover:shadow-sm active:scale-[0.99] disabled:opacity-60'
             }`}
           >
-            {isMember ? 'Open Group' : isFull ? 'Full' : isThisGroupJoining ? 'Joining...' : 'Join Group'}
+            {isMember ? 'Open Group' : isRequested ? 'Requested' : isFull ? 'Full' : isThisGroupJoining ? 'Joining...' : 'Join Group'}
           </button>
         </div>
       </div>
@@ -637,7 +651,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
                 </button>
                 <button
                   type="button"
-                  disabled={(isFull && !isMember) || isThisGroupJoining}
+                  disabled={(isFull && !isMember) || isThisGroupJoining || (isRequested && !isMember)}
                   onClick={() => {
                     setShowDetails(false);
                     if (isMember) {
@@ -648,7 +662,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
                   }}
                   className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {isMember ? 'Open Group' : isFull ? 'Full' : isThisGroupJoining ? 'Joining...' : 'Join Group'}
+                  {isMember ? 'Open Group' : isRequested ? 'Requested' : isFull ? 'Full' : isThisGroupJoining ? 'Joining...' : 'Join Group'}
                 </button>
               </div>
             </div>

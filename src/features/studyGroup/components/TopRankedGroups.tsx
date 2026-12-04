@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { TrendingUp, Users, Award, Crown, ChevronDown, X } from "lucide-react";
@@ -22,8 +22,10 @@ const TopRankedCard = ({
   group,
   onJoinClick,
   getUserInfo,
+  isRequested,
 }: {
   group: any;
+  isRequested: boolean; // join request already sent (pending approval)
   onJoinClick: (group: any) => void;
   getUserInfo: (userId: string) => any;
 }) => {
@@ -87,6 +89,7 @@ const TopRankedCard = ({
       setShowOpenConfirm(true);
       return;
     }
+    if (isRequested) return; // already requested, nothing to do
     onJoinClick(group);
   };
 
@@ -245,7 +248,7 @@ const TopRankedCard = ({
           </div>
 
           <button
-            disabled={isFull && !group.isMember}
+            disabled={(isFull && !group.isMember) || (isRequested && !group.isMember)}
             onClick={(e) => {
               e.stopPropagation(); // Join / Open must not also open the details popup
               handlePrimaryAction();
@@ -253,12 +256,14 @@ const TopRankedCard = ({
             className={`mt-auto w-full rounded-xl py-2 text-[13px] font-semibold transition-all duration-150 disabled:cursor-not-allowed ${
               group.isMember
                 ? "border border-[#4a3728]/30 bg-[#faf6f0] text-[#4a3728] hover:border-[#4a3728] hover:bg-[#4a3728] hover:text-white"
+                : isRequested
+                  ? "border border-amber-200 bg-amber-50 text-amber-700"
                 : isFull
                   ? "bg-gray-100 text-gray-400"
                   : "bg-[#4a3728] text-white shadow-xs hover:bg-[#3a2a1e] hover:shadow-sm active:scale-[0.99]"
             }`}
           >
-            {group.isMember ? "Open Group" : isFull ? "Full" : "Join Group"}
+            {group.isMember ? "Open Group" : isRequested ? "Requested" : isFull ? "Full" : "Join Group"}
           </button>
         </div>
       </div>
@@ -417,7 +422,7 @@ const TopRankedCard = ({
                 </button>
                 <button
                   type="button"
-                  disabled={isFull && !group.isMember}
+                  disabled={(isFull && !group.isMember) || (isRequested && !group.isMember)}
                   onClick={() => {
                     setShowDetails(false);
                     if (group.isMember) {
@@ -428,7 +433,7 @@ const TopRankedCard = ({
                   }}
                   className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {group.isMember ? "Open Group" : isFull ? "Full" : "Join Group"}
+                  {group.isMember ? "Open Group" : isRequested ? "Requested" : isFull ? "Full" : "Join Group"}
                 </button>
               </div>
             </div>
@@ -492,7 +497,7 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
   const isLoading = useAppSelector(selectTopRankedGroupsLoading);
   const [error, setError] = useState<string | null>(null);
 
-  const { getJoinRequestForGroup, addJoinRequestToCache, getUserInfo } = useGroupData();
+  const { getJoinRequestForGroup, addJoinRequestToCache, getUserInfo } = useGroupData() as any;
 
   // Store enriched groups in local state
   const [topThreeGroups, setTopThreeGroups] = useState<any[]>([]);
@@ -508,12 +513,22 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
   const joinLoading = useAppSelector(selectJoinLoading);
   const [joinModalGroup, setJoinModalGroup] = useState<any>(null);
   const [joinSuccess, setJoinSuccess] = useState<string | null>(null);
+  const [requestedIds, setRequestedIds] = useState<Set<string>>(new Set()); // requests sent this session
+  const closeJoinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // Clear the auto-close timer if the section unmounts
+  useEffect(() => () => clearTimeout(closeJoinTimer.current), []);
+
+  // True when a join request for this group is already pending
+  const isRequested = (group: any): boolean =>
+    requestedIds.has(group.groupId) ||
+    getJoinRequestForGroup?.(group.groupId)?.status === 'pending';
 
   const displayedGroups = showAll ? topThreeGroups : topThreeGroups.slice(0, INITIAL_CARDS);
   const hasMoreGroups = topThreeGroups.length > INITIAL_CARDS;
 
   const handleJoinClick = (group: any) => {
-    if (group.isMember) {
+    if (group.isMember || isRequested(group)) {
       return;
     }
     if (group.visibility === 'private') {
@@ -565,6 +580,30 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
     if (sendJoinRequestThunk.rejected.match(result)) {
       throw new Error((result.payload as string) || 'Failed to send request');
     }
+
+    const groupId = joinModalGroup.groupId || '';
+    const payload: any = result.payload;
+
+    // Remember the request so the button shows "Requested"
+    setRequestedIds(prev => new Set(prev).add(groupId));
+    addJoinRequestToCache?.({
+      _id: '',
+      joinRequestId: payload?.joinRequestId,
+      groupId,
+      userId: '',
+      message,
+      status: 'pending',
+      respondedAt: null,
+      respondedBy: null,
+      rejectionReason: null,
+      expiresAt: payload?.expiresAt,
+      createdAt: payload?.createdAt,
+      updatedAt: payload?.createdAt,
+    });
+
+    // Let the "Request Sent!" message show briefly, then close the popup on its own
+    clearTimeout(closeJoinTimer.current);
+    closeJoinTimer.current = setTimeout(() => setJoinModalGroup(null), 2000);
   };
 
   // Tell the page when this section is ready so it can show the sections below
@@ -625,7 +664,7 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
       <div className="mx-auto grid w-full max-w-7xl grid-cols-1 justify-items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {displayedGroups.map(group => (
           <div key={group.id} className="h-full">
-            <TopRankedCard group={group} onJoinClick={handleJoinClick} getUserInfo={getUserInfo} />
+            <TopRankedCard group={group} onJoinClick={handleJoinClick} getUserInfo={getUserInfo} isRequested={isRequested(group)} />
           </div>
         ))}
       </div>
