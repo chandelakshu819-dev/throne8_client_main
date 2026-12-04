@@ -218,6 +218,9 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showDetails]);
 
+  // Members can see the full list. Names/photos are looked up with the awaited
+  // getUserInfo (same as the Top Ranked cards), so they are filled in before the
+  // list is shown. The synchronous cache lookup alone comes back empty at first.
   const toggleMembersList = async () => {
     const next = !showMembersList;
     setShowMembersList(next);
@@ -231,7 +234,21 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
           if (b.role === 'leader' && a.role !== 'leader') return 1;
           return new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime();
         });
-        setDetailMembers(list);
+        const withProfiles = await Promise.all(
+          list.map(async (m: any) => {
+            try {
+              const info: any = await getUserInfo(m.userId);
+              return {
+                ...m,
+                name: info?.name && info.name !== 'Unknown User' ? info.name : undefined,
+                avatar: info?.avatar || info?.profilePicture || info?.image || undefined,
+              };
+            } catch {
+              return m;
+            }
+          })
+        );
+        setDetailMembers(withProfiles);
       } catch (err: any) {
         setDetailMembersError(err?.message || 'Could not load members.');
       } finally {
@@ -601,16 +618,18 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
                           <div className="py-4 text-center text-xs text-[#6b5847]">No members found</div>
                         ) : (
                           detailMembers.map((member: any) => {
-                            const p = profileOf(member.userId);
-                            const name = p.name || 'Member';
+                            // Prefer the awaited lookup done in toggleMembersList; fall back to the cache
+                            const fallback = profileOf(member.userId);
+                            const name: string = member.name || fallback.name || 'Member';
+                            const avatar: string | undefined = member.avatar || fallback.avatar;
                             return (
                               <div
                                 key={member.userId}
                                 className="flex items-center gap-3 rounded-lg border border-[#e0d8cf] bg-[#fdf9f6] p-2.5"
                               >
-                                {p.avatar ? (
+                                {avatar ? (
                                   <img
-                                    src={p.avatar}
+                                    src={avatar}
                                     alt={name}
                                     className="h-9 w-9 flex-shrink-0 rounded-full object-cover"
                                   />
