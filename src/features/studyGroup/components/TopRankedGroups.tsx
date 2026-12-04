@@ -1,5 +1,6 @@
-"use client";
+//src/features/studyGroup/components/TopRankedGroups.tsx
 
+"use client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";

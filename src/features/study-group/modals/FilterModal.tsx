@@ -1,3 +1,5 @@
+//src/features/study-group/modals/FilterModal.tsx
+
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
