@@ -271,6 +271,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   const [showFilters, setShowFilters]       = useState(false); // mobile only
   const [detailsGroup, setDetailsGroup]     = useState<any | null>(null); // details popup
   const [confirmGroup, setConfirmGroup]     = useState<any | null>(null); // "Open this group?" popup
+  const [joinConfirmGroup, setJoinConfirmGroup] = useState<any | null>(null); // NEW: "Join this group?" popup
   const [showMembers, setShowMembers]       = useState(false); // "View members" accordion
   const [requestedIds, setRequestedIds]     = useState<Set<string>>(new Set()); // join requests sent this session
   const closeJoinTimer                      = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -312,6 +313,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
       setFilters(EMPTY_FILTERS);
       setDetailsGroup(null);
       setConfirmGroup(null);
+      setJoinConfirmGroup(null);
       dispatch(searchGroupsThunk({ limit: 30 }));
     }
   }, [isOpen, dispatch]);
@@ -325,13 +327,14 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (confirmGroup)      setConfirmGroup(null);
-      else if (detailsGroup) setDetailsGroup(null);
-      else                   onClose();
+      if (joinConfirmGroup)      setJoinConfirmGroup(null);
+      else if (confirmGroup)     setConfirmGroup(null);
+      else if (detailsGroup)     setDetailsGroup(null);
+      else                       onClose();
     };
     if (isOpen) window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [isOpen, onClose, confirmGroup, detailsGroup]);
+  }, [isOpen, onClose, confirmGroup, joinConfirmGroup, detailsGroup]);
 
   const toggleCategory = (val: string) => {
     setFilters(prev => ({
@@ -342,13 +345,22 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     }));
   };
 
-  const handleJoin = async (group: any) => {
+  // Join clicked: private groups open the code/request popup, public groups ask for confirmation first
+  const handleJoin = (group: any) => {
     if (isRequested(group)) return; // already requested, nothing to do
     if (group.visibility === 'private') {
       setJoinModalGroup(group);
     } else {
-      await dispatch(joinGroupThunk({ groupId: group.groupId }));
+      setJoinConfirmGroup(group); // public: confirm first
     }
+  };
+
+  // Confirmed → actually join the public group
+  const handleConfirmJoin = async () => {
+    const group = joinConfirmGroup;
+    if (!group) return;
+    setJoinConfirmGroup(null);
+    await dispatch(joinGroupThunk({ groupId: group.groupId }));
   };
 
   // Private groups: send a join request; the group leader approves or rejects it
@@ -834,7 +846,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
           >
             <h3 className="text-base font-bold text-[#2a1810]">Open this group?</h3>
             <p className="mt-1 text-sm text-[#6b5847]">
-              You're about to enter the meet for <b>{confirmGroup.title}</b>.
+              You&apos;re about to enter the meet for <b>{confirmGroup.title}</b>.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -848,6 +860,41 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                 className="rounded-lg bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] px-4 py-2 text-sm font-bold text-white shadow-sm"
               >
                 Yes, open
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Join confirmation popup ── */}
+      {joinConfirmGroup && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setJoinConfirmGroup(null)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Confirm join group"
+            className="w-full max-w-sm rounded-2xl border border-[#ece3da] bg-white p-5 shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-[#2a1810]">Join this group?</h3>
+            <p className="mt-1 text-sm text-[#6b5847]">
+              You&apos;re about to join <b>{joinConfirmGroup.title}</b>.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setJoinConfirmGroup(null)}
+                className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmJoin}
+                className="rounded-lg bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] px-4 py-2 text-sm font-bold text-white shadow-sm"
+              >
+                Yes, join
               </button>
             </div>
           </div>

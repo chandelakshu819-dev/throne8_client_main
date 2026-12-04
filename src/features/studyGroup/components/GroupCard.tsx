@@ -53,6 +53,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
   const [joinSuccess, setJoinSuccess] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [showOpenConfirm, setShowOpenConfirm] = useState(false);
+  const [showJoinConfirm, setShowJoinConfirm] = useState(false); // NEW: "Join this group?" popup
   const [requestSent, setRequestSent] = useState(false); // join request sent from this card
   const closeJoinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -66,17 +67,18 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
   const [detailMembersLoading, setDetailMembersLoading] = useState(false);
   const [detailMembersError, setDetailMembersError] = useState<string | null>(null);
 
-  // Close popups with the Escape key (confirmation first, then details)
+  // Close popups with the Escape key (confirmations first, then details)
   useEffect(() => {
-    if (!showOpenConfirm && !showDetails) return;
+    if (!showOpenConfirm && !showJoinConfirm && !showDetails) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (showOpenConfirm) setShowOpenConfirm(false);
+      else if (showJoinConfirm) setShowJoinConfirm(false);
       else setShowDetails(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showOpenConfirm, showDetails]);
+  }, [showOpenConfirm, showJoinConfirm, showDetails]);
 
   // CHANGED: also take getUserInfo (same lookup the Top Ranked section uses)
   const { getJoinRequestForGroup, addJoinRequestToCache, getUserInfo, fetchGroupMembers } = useGroupData() as any;
@@ -106,7 +108,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
     if (group.visibility === 'private') {
       setJoinModalGroup(group);
     } else {
-      await handlePublicJoin(group.groupId);
+      setShowJoinConfirm(true); // public: ask first, join after confirmation
     }
   };
 
@@ -123,6 +125,12 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
     openGroupRoom();
   };
 
+  // NEW: used by the "Join this group?" popup
+  const handleConfirmJoin = async () => {
+    setShowJoinConfirm(false);
+    await handlePublicJoin(group.groupId);
+  };
+
   const handlePublicJoin = async (groupId: string) => {
     const result = await dispatch(joinGroupThunk({ groupId }));
     if (joinGroupThunk.fulfilled.match(result)) {
@@ -131,18 +139,6 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
     } else {
       setJoinError((result.payload as string) || 'Failed to join group');
       setTimeout(() => setJoinError(null), 3000);
-    }
-  };
-
-  const handlePrivateJoin = async (joinCode: string) => {
-    if (!joinModalGroup) return;
-    const result = await dispatch(joinGroupThunk({ groupId: joinModalGroup.groupId, joinCode }));
-    if (joinGroupThunk.fulfilled.match(result)) {
-      setJoinModalGroup(null);
-      setJoinSuccess('Successfully joined!');
-      setTimeout(() => setJoinSuccess(null), 3000);
-    } else {
-      throw new Error((result.payload as string) || 'Invalid join code');
     }
   };
 
@@ -514,7 +510,6 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
           <JoinGroupModal
             group={joinModalGroup}
             onClose={() => setJoinModalGroup(null)}
-            onJoin={handlePrivateJoin}
             onRequest={handleRequestAccess}
             isLoading={joinLoading || sendRequestLoading}
             existingRequest={existingRequest}  // ADD
@@ -676,7 +671,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
                     if (isMember) {
                       openGroupRoom(); // from the details popup: no confirmation
                     } else {
-                      handleJoinClick();
+                      handleJoinClick(); // public groups now show the join confirmation
                     }
                   }}
                   className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e] disabled:cursor-not-allowed disabled:opacity-50"
@@ -724,6 +719,48 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
                   className="rounded-lg bg-[#4a3728] px-4 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
                 >
                   Yes, open
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      }
+
+      {/* Join confirmation popup (same look as the Open popup) */}
+      {
+        showJoinConfirm &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4"
+            onClick={() => setShowJoinConfirm(false)}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="Confirm join group"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-white p-5 shadow-2xl"
+            >
+              <h3 className="text-base font-bold text-[#4a3728]">Join this group?</h3>
+              <p className="mt-1 text-sm text-[#6b5847]">
+                You&apos;re about to join <b>{group.title}</b>.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowJoinConfirm(false)}
+                  className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={handleConfirmJoin}
+                  className="rounded-lg bg-[#4a3728] px-4 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
+                >
+                  Yes, join
                 </button>
               </div>
             </div>
