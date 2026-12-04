@@ -21,18 +21,22 @@ import {
 const TopRankedCard = ({
   group,
   onJoinClick,
+  onCancelRequest,
   getUserInfo,
   isRequested,
 }: {
   group: any;
   isRequested: boolean; // join request already sent (pending approval)
   onJoinClick: (group: any) => void;
+  onCancelRequest: (group: any) => Promise<void>; // NEW: withdraw a pending join request
   getUserInfo: (userId: string) => any;
 }) => {
   const router = useRouter();
   const [imgFailed, setImgFailed] = useState(false);
   const [showOpenConfirm, setShowOpenConfirm] = useState(false);
-  const [showJoinConfirm, setShowJoinConfirm] = useState(false); // NEW: "Join this group?" popup
+  const [showJoinConfirm, setShowJoinConfirm] = useState(false); // "Join this group?" popup
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false); // NEW: "Cancel join request?" popup
+  const [cancelling, setCancelling] = useState(false); // NEW
 
   // Group details popup (opens when the card is clicked)
   const [showDetails, setShowDetails] = useState(false);
@@ -43,16 +47,17 @@ const TopRankedCard = ({
 
   // Close popups with the Escape key (confirmations first, then details)
   useEffect(() => {
-    if (!showOpenConfirm && !showJoinConfirm && !showDetails) return;
+    if (!showOpenConfirm && !showJoinConfirm && !showCancelConfirm && !showDetails) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (showOpenConfirm) setShowOpenConfirm(false);
       else if (showJoinConfirm) setShowJoinConfirm(false);
+      else if (showCancelConfirm) setShowCancelConfirm(false);
       else setShowDetails(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showOpenConfirm, showJoinConfirm, showDetails]);
+  }, [showOpenConfirm, showJoinConfirm, showCancelConfirm, showDetails]);
 
   // Goes straight to the group room (no confirmation)
   const openRoom = () => {
@@ -65,10 +70,21 @@ const TopRankedCard = ({
     openRoom();
   };
 
-  // NEW: used by the "Join this group?" popup
+  // Used by the "Join this group?" popup
   const handleConfirmJoin = () => {
     setShowJoinConfirm(false);
     onJoinClick(group);
+  };
+
+  // NEW: used by the "Cancel join request?" popup
+  const handleConfirmCancel = async () => {
+    setCancelling(true);
+    try {
+      await onCancelRequest(group);
+      setShowCancelConfirm(false);
+    } finally {
+      setCancelling(false);
+    }
   };
 
   const memberCount = group.currentMemberCount ?? group.members ?? 0;
@@ -97,13 +113,27 @@ const TopRankedCard = ({
       setShowOpenConfirm(true);
       return;
     }
-    if (isRequested) return; // already requested, nothing to do
+    if (isRequested) {
+      // CHANGED: "Requested" button: ask to cancel the request first
+      setShowCancelConfirm(true);
+      return;
+    }
     if (group.visibility === "private") {
       onJoinClick(group); // opens the join-code / request popup
     } else {
       setShowJoinConfirm(true); // public: confirm first
     }
   };
+
+  // CHANGED: the "Requested" button is now clickable (opens the cancel-request popup)
+  const actionLabel = group.isMember
+    ? "Open Group"
+    : isRequested
+      ? "Requested"
+      : isFull
+        ? "Full"
+        : "Join Group";
+  const actionDisabled = (isFull && !group.isMember && !isRequested) || cancelling;
 
   const openDetails = () => {
     setShowMembersList(false);
@@ -260,22 +290,22 @@ const TopRankedCard = ({
           </div>
 
           <button
-            disabled={(isFull && !group.isMember) || (isRequested && !group.isMember)}
+            disabled={actionDisabled}
             onClick={(e) => {
-              e.stopPropagation(); // Join / Open must not also open the details popup
+              e.stopPropagation(); // Join / Open / Cancel must not also open the details popup
               handlePrimaryAction();
             }}
             className={`mt-auto w-full rounded-xl py-2 text-[13px] font-semibold transition-all duration-150 disabled:cursor-not-allowed ${
               group.isMember
                 ? "border border-[#4a3728]/30 bg-[#faf6f0] text-[#4a3728] hover:border-[#4a3728] hover:bg-[#4a3728] hover:text-white"
                 : isRequested
-                  ? "border border-amber-200 bg-amber-50 text-amber-700"
+                  ? "border border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300 hover:bg-amber-100 disabled:opacity-60"
                 : isFull
                   ? "bg-gray-100 text-gray-400"
                   : "bg-[#4a3728] text-white shadow-xs hover:bg-[#3a2a1e] hover:shadow-sm active:scale-[0.99]"
             }`}
           >
-            {group.isMember ? "Open Group" : isRequested ? "Requested" : isFull ? "Full" : "Join Group"}
+            {actionLabel}
           </button>
         </div>
       </div>
@@ -434,18 +464,22 @@ const TopRankedCard = ({
                 </button>
                 <button
                   type="button"
-                  disabled={(isFull && !group.isMember) || (isRequested && !group.isMember)}
+                  disabled={actionDisabled}
                   onClick={() => {
                     setShowDetails(false);
                     if (group.isMember) {
                       openRoom(); // from the details popup: no confirmation
                     } else {
-                      handlePrimaryAction(); // public groups now show the join confirmation
+                      handlePrimaryAction(); // public: join confirmation; requested: cancel confirmation
                     }
                   }}
-                  className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e] disabled:cursor-not-allowed disabled:opacity-50"
+                  className={`rounded-lg px-5 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50 ${
+                    isRequested && !group.isMember
+                      ? "border border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300 hover:bg-amber-100"
+                      : "bg-[#4a3728] text-white hover:bg-[#3a2a1e]"
+                  }`}
                 >
-                  {group.isMember ? "Open Group" : isRequested ? "Requested" : isFull ? "Full" : "Join Group"}
+                  {actionLabel}
                 </button>
               </div>
             </div>
@@ -532,6 +566,48 @@ const TopRankedCard = ({
           </div>,
           document.body
         )}
+
+      {/* NEW: Cancel request confirmation popup (same look as the Join popup) */}
+      {showCancelConfirm &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4"
+            onClick={() => !cancelling && setShowCancelConfirm(false)}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="Confirm cancel join request"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-white p-5 shadow-2xl"
+            >
+              <h3 className="text-base font-bold text-[#4a3728]">Cancel join request?</h3>
+              <p className="mt-1 text-sm text-[#6b5847]">
+                Your request to join <b>{group.title}</b> will be withdrawn.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCancelConfirm(false)}
+                  disabled={cancelling}
+                  className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8] disabled:opacity-60"
+                >
+                  Keep request
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  disabled={cancelling}
+                  onClick={handleConfirmCancel}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                >
+                  {cancelling ? "Cancelling..." : "Yes, cancel"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 };
@@ -549,7 +625,9 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
   const isLoading = useAppSelector(selectTopRankedGroupsLoading);
   const [error, setError] = useState<string | null>(null);
 
-  const { getJoinRequestForGroup, addJoinRequestToCache, getUserInfo } = useGroupData() as any;
+  // NEW: removeJoinRequestFromCache (add this to useGroupData, next to addJoinRequestToCache)
+  const { getJoinRequestForGroup, addJoinRequestToCache, removeJoinRequestFromCache, getUserInfo } =
+    useGroupData() as any;
 
   // Store enriched groups in local state
   const [topThreeGroups, setTopThreeGroups] = useState<any[]>([]);
@@ -587,6 +665,25 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
       setJoinModalGroup(group);
     } else {
       handlePublicJoin(group.groupId || '');
+    }
+  };
+
+  // NEW: withdraw a pending join request
+  const handleCancelRequest = async (group: any) => {
+    const groupId = group.groupId || '';
+    try {
+      await StudyGroupService.cancelJoinRequest(groupId);
+      removeJoinRequestFromCache?.(groupId);
+      setRequestedIds(prev => {
+        const next = new Set(prev);
+        next.delete(groupId);
+        return next;
+      });
+      setJoinSuccess('Join request cancelled');
+      setTimeout(() => setJoinSuccess(null), 3000);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to cancel request');
+      setTimeout(() => setError(null), 3000);
     }
   };
 
@@ -706,7 +803,13 @@ export default function TopRankedGroups({ fetched = true, onReady }: TopRankedGr
       <div className="mx-auto grid w-full max-w-7xl grid-cols-1 justify-items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {displayedGroups.map(group => (
           <div key={group.id} className="h-full">
-            <TopRankedCard group={group} onJoinClick={handleJoinClick} getUserInfo={getUserInfo} isRequested={isRequested(group)} />
+            <TopRankedCard
+              group={group}
+              onJoinClick={handleJoinClick}
+              onCancelRequest={handleCancelRequest}
+              getUserInfo={getUserInfo}
+              isRequested={isRequested(group)}
+            />
           </div>
         ))}
       </div>

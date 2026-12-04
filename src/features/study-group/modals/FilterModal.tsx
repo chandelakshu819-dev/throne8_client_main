@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X, Globe, Users, Search,
   TrendingUp, Lock, Loader2, SlidersHorizontal,
-  CheckCircle2, Crown, ChevronDown, Clock,
+  CheckCircle2, Crown, ChevronDown,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/core/store/store.hooks';
 import {
@@ -17,7 +17,7 @@ import {
   selectSearchResultsLoading,
   selectJoiningGroupId,
 } from '@/hooks/studyGroup/features/groups/groupsSlice';
-import { GroupCategory } from '@/lib/api/studyGroup.service';
+import StudyGroupService, { GroupCategory } from '@/lib/api/studyGroup.service';
 import { useRouter } from 'next/navigation';
 import JoinGroupModal from '@/features/study-group/modals/joinGroupModal';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -156,6 +156,7 @@ const ResultCard = ({
   isRequested,
   onJoin,
   onOpen,
+  onCancel,
   onSelect,
 }: {
   group:          any;
@@ -163,6 +164,7 @@ const ResultCard = ({
   isRequested:    boolean;        // join request already sent (pending approval)
   onJoin:         (group: any) => void;
   onOpen:         (group: any) => void;   // Open button → confirmation popup
+  onCancel:       (group: any) => void;   // Requested button → cancel confirmation popup
   onSelect:       (group: any) => void;   // Row click → details
 }) => {
   const isJoining  = joiningGroupId === group.groupId;
@@ -170,6 +172,7 @@ const ResultCard = ({
   const spotsLeft  = group.capacity - group.currentMemberCount;
   const isFull     = spotsLeft <= 0;
   const fillPct    = Math.min((group.currentMemberCount / group.capacity) * 100, 100);
+  const showCancel = isRequested && !isMember;
 
   return (
     <div
@@ -218,12 +221,15 @@ const ResultCard = ({
       <button
         onClick={(e) => {
           e.stopPropagation(); // don't also trigger the row's details click
-          isMember ? onOpen(group) : onJoin(group);
+          if (isMember) onOpen(group);
+          else if (isRequested) onCancel(group);
+          else onJoin(group);
         }}
-        disabled={(isFull && !isMember) || isJoining || (isRequested && !isMember)}
-        className={`inline-flex w-20 flex-shrink-0 items-center justify-center rounded-lg py-1.5 text-xs font-bold transition ${
-          isRequested && !isMember
-            ? 'cursor-not-allowed border border-amber-200 bg-amber-50 text-amber-700'
+        // CHANGED: a pending request stays clickable so it can be cancelled
+        disabled={(isFull && !isMember && !isRequested) || isJoining}
+        className={`inline-flex min-w-[5rem] flex-shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+          showCancel
+            ? 'border border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300 hover:bg-amber-100'
             : isFull && !isMember
             ? 'cursor-not-allowed bg-gray-100 text-gray-400'
             : isMember
@@ -236,7 +242,7 @@ const ResultCard = ({
           : isMember
           ? <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3" />Open</span>
           : isRequested
-          ? <span className="flex items-center gap-1"><Clock className="h-3 w-3" />Requested</span>
+          ? 'Requested'
           : isFull ? 'Full' : 'Join'
         }
       </button>
@@ -260,6 +266,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
     isLoadingGroupMembers: detailsMembersLoading,
     getJoinRequestForGroup,
     addJoinRequestToCache,
+    removeJoinRequestFromCache,
   } = useGroupData() as any;
 
   const searchResults  = useAppSelector(selectSearchResults);
@@ -271,7 +278,10 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   const [showFilters, setShowFilters]       = useState(false); // mobile only
   const [detailsGroup, setDetailsGroup]     = useState<any | null>(null); // details popup
   const [confirmGroup, setConfirmGroup]     = useState<any | null>(null); // "Open this group?" popup
-  const [joinConfirmGroup, setJoinConfirmGroup] = useState<any | null>(null); // NEW: "Join this group?" popup
+  const [joinConfirmGroup, setJoinConfirmGroup] = useState<any | null>(null); // "Join this group?" popup
+  const [cancelConfirmGroup, setCancelConfirmGroup] = useState<any | null>(null); // NEW: "Cancel join request?" popup
+  const [cancelling, setCancelling]         = useState(false);                     // NEW
+  const [cancelError, setCancelError]       = useState<string | null>(null);       // NEW
   const [showMembers, setShowMembers]       = useState(false); // "View members" accordion
   const [requestedIds, setRequestedIds]     = useState<Set<string>>(new Set()); // join requests sent this session
   const closeJoinTimer                      = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -314,6 +324,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
       setDetailsGroup(null);
       setConfirmGroup(null);
       setJoinConfirmGroup(null);
+      setCancelConfirmGroup(null);
       dispatch(searchGroupsThunk({ limit: 30 }));
     }
   }, [isOpen, dispatch]);
@@ -327,14 +338,15 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (joinConfirmGroup)      setJoinConfirmGroup(null);
+      if (cancelConfirmGroup)    { if (!cancelling) setCancelConfirmGroup(null); }
+      else if (joinConfirmGroup) setJoinConfirmGroup(null);
       else if (confirmGroup)     setConfirmGroup(null);
       else if (detailsGroup)     setDetailsGroup(null);
       else                       onClose();
     };
     if (isOpen) window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [isOpen, onClose, confirmGroup, joinConfirmGroup, detailsGroup]);
+  }, [isOpen, onClose, confirmGroup, joinConfirmGroup, cancelConfirmGroup, cancelling, detailsGroup]);
 
   const toggleCategory = (val: string) => {
     setFilters(prev => ({
@@ -347,11 +359,39 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
 
   // Join clicked: private groups open the code/request popup, public groups ask for confirmation first
   const handleJoin = (group: any) => {
-    if (isRequested(group)) return; // already requested, nothing to do
+    if (isRequested(group)) return; // already requested: the "Requested" button opens the cancel popup instead
     if (group.visibility === 'private') {
       setJoinModalGroup(group);
     } else {
       setJoinConfirmGroup(group); // public: confirm first
+    }
+  };
+
+  // NEW: "Requested" clicked (list row OR details popup) → ask for confirmation first
+  const handleCancelClick = (group: any) => {
+    setCancelError(null);
+    setCancelConfirmGroup(group);
+  };
+
+  // NEW: confirmed → withdraw the pending join request
+  const handleConfirmCancel = async () => {
+    const group = cancelConfirmGroup;
+    if (!group) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await StudyGroupService.cancelJoinRequest(group.groupId);
+      removeJoinRequestFromCache?.(group.groupId);
+      setRequestedIds(prev => {
+        const next = new Set(prev);
+        next.delete(group.groupId);
+        return next;
+      });
+      setCancelConfirmGroup(null);
+    } catch (err: any) {
+      setCancelError(err?.message || 'Failed to cancel request');
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -644,6 +684,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                         isRequested={isRequested(group)}
                         onJoin={handleJoin}
                         onOpen={handleOpen}
+                        onCancel={handleCancelClick}
                         onSelect={setDetailsGroup}
                       />
                     ))}
@@ -833,6 +874,15 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                     Open Group
                   </button>
                 )}
+                {/* NEW: clicking "Requested" in the details popup opens the cancel popup too */}
+                {!g.isMember && isRequested(g) && (
+                  <button
+                    onClick={() => handleCancelClick(g)}
+                    className="rounded-lg border border-amber-200 bg-amber-50 px-5 py-2 text-sm font-bold text-amber-700 hover:border-amber-300 hover:bg-amber-100"
+                  >
+                    Requested
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -903,6 +953,44 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                 className="rounded-lg bg-gradient-to-r from-[#4a3728] to-[#6b4e3d] px-4 py-2 text-sm font-bold text-white shadow-sm"
               >
                 Yes, join
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── NEW: Cancel request confirmation popup ── */}
+      {cancelConfirmGroup && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => { if (!cancelling) setCancelConfirmGroup(null); }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Confirm cancel join request"
+            className="w-full max-w-sm rounded-2xl border border-[#ece3da] bg-white p-5 shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-[#2a1810]">Cancel join request?</h3>
+            <p className="mt-1 text-sm text-[#6b5847]">
+              Your request to join <b>{cancelConfirmGroup.title}</b> will be withdrawn.
+            </p>
+            {cancelError && <p className="mt-2 text-xs font-medium text-red-600">{cancelError}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setCancelConfirmGroup(null)}
+                disabled={cancelling}
+                className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8] disabled:opacity-60"
+              >
+                Keep request
+              </button>
+              <button
+                onClick={handleConfirmCancel}
+                disabled={cancelling}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {cancelling ? 'Cancelling...' : 'Yes, cancel'}
               </button>
             </div>
           </div>

@@ -53,7 +53,9 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
   const [joinSuccess, setJoinSuccess] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [showOpenConfirm, setShowOpenConfirm] = useState(false);
-  const [showJoinConfirm, setShowJoinConfirm] = useState(false); // NEW: "Join this group?" popup
+  const [showJoinConfirm, setShowJoinConfirm] = useState(false); // "Join this group?" popup
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false); // NEW: "Cancel join request?" popup
+  const [cancelling, setCancelling] = useState(false); // NEW: cancel request in flight
   const [requestSent, setRequestSent] = useState(false); // join request sent from this card
   const closeJoinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -69,19 +71,27 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
 
   // Close popups with the Escape key (confirmations first, then details)
   useEffect(() => {
-    if (!showOpenConfirm && !showJoinConfirm && !showDetails) return;
+    if (!showOpenConfirm && !showJoinConfirm && !showCancelConfirm && !showDetails) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (showOpenConfirm) setShowOpenConfirm(false);
       else if (showJoinConfirm) setShowJoinConfirm(false);
+      else if (showCancelConfirm) setShowCancelConfirm(false);
       else setShowDetails(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showOpenConfirm, showJoinConfirm, showDetails]);
+  }, [showOpenConfirm, showJoinConfirm, showCancelConfirm, showDetails]);
 
   // CHANGED: also take getUserInfo (same lookup the Top Ranked section uses)
-  const { getJoinRequestForGroup, addJoinRequestToCache, getUserInfo, fetchGroupMembers } = useGroupData() as any;
+  // NEW: removeJoinRequestFromCache (add this to useGroupData, next to addJoinRequestToCache)
+  const {
+    getJoinRequestForGroup,
+    addJoinRequestToCache,
+    removeJoinRequestFromCache,
+    getUserInfo,
+    fetchGroupMembers,
+  } = useGroupData() as any;
 
   // NEW: add name + profile photo to the preview members (cached, no backend change)
   const previewMembers = useMemberProfiles(group.memberPreview ?? [], getUserInfo);
@@ -104,7 +114,11 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
       return;
     }
     if (!isApiGroup) return;
-    if (isRequested) return; // already requested, nothing to do
+    if (isRequested) {
+      // CHANGED: "Requested" button: ask to cancel the request first
+      setShowCancelConfirm(true);
+      return;
+    }
     if (group.visibility === 'private') {
       setJoinModalGroup(group);
     } else {
@@ -125,10 +139,29 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
     openGroupRoom();
   };
 
-  // NEW: used by the "Join this group?" popup
+  // Used by the "Join this group?" popup
   const handleConfirmJoin = async () => {
     setShowJoinConfirm(false);
     await handlePublicJoin(group.groupId);
+  };
+
+  // NEW: used by the "Cancel join request?" popup
+  const handleConfirmCancel = async () => {
+    setCancelling(true);
+    try {
+      await StudyGroupService.cancelJoinRequest(group.groupId);
+      removeJoinRequestFromCache?.(group.groupId);
+      setRequestSent(false);
+      setShowCancelConfirm(false);
+      setJoinSuccess('Join request cancelled');
+      setTimeout(() => setJoinSuccess(null), 3000);
+    } catch (err: any) {
+      setShowCancelConfirm(false);
+      setJoinError(err?.message || 'Failed to cancel request');
+      setTimeout(() => setJoinError(null), 3000);
+    } finally {
+      setCancelling(false);
+    }
   };
 
   const handlePublicJoin = async (groupId: string) => {
@@ -327,6 +360,18 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
 
   const hasDescription = !!group.description?.trim();
 
+  // CHANGED: the "Requested" button is now clickable (opens the cancel-request popup)
+  const actionLabel = isMember
+    ? 'Open Group'
+    : isRequested
+      ? 'Requested'
+      : isFull
+        ? 'Full'
+        : isThisGroupJoining
+          ? 'Joining...'
+          : 'Join Group';
+  const actionDisabled = (isFull && !isMember && !isRequested) || isThisGroupJoining || cancelling;
+
   return (
     <>
       <div
@@ -477,13 +522,13 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
 
           <button
             onClick={(e) => {
-              e.stopPropagation(); // Join / Open must not also open the details popup
+              e.stopPropagation(); // Join / Open / Cancel must not also open the details popup
               handleJoinClick();
             }}
-            disabled={(isFull && !isMember) || isThisGroupJoining || (isRequested && !isMember)}
+            disabled={actionDisabled}
             className={`mt-auto w-full rounded-xl py-2 text-[13px] font-semibold transition-all duration-150 disabled:cursor-not-allowed ${
               isRequested && !isMember
-                ? 'border border-amber-200 bg-amber-50 text-amber-700'
+                ? 'border border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300 hover:bg-amber-100 disabled:opacity-60'
                 : isFull && !isMember
                 ? 'bg-gray-100 text-gray-400'
                 : isMember
@@ -491,7 +536,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
                   : 'bg-[#4a3728] text-white shadow-xs hover:bg-[#3a2a1e] hover:shadow-sm active:scale-[0.99] disabled:opacity-60'
             }`}
           >
-            {isMember ? 'Open Group' : isRequested ? 'Requested' : isFull ? 'Full' : isThisGroupJoining ? 'Joining...' : 'Join Group'}
+            {actionLabel}
           </button>
         </div>
       </div>
@@ -672,18 +717,22 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
                 </button>
                 <button
                   type="button"
-                  disabled={(isFull && !isMember) || isThisGroupJoining || (isRequested && !isMember)}
+                  disabled={actionDisabled}
                   onClick={() => {
                     setShowDetails(false);
                     if (isMember) {
                       openGroupRoom(); // from the details popup: no confirmation
                     } else {
-                      handleJoinClick(); // public groups now show the join confirmation
+                      handleJoinClick(); // public: join confirmation; requested: cancel confirmation
                     }
                   }}
-                  className="rounded-lg bg-[#4a3728] px-5 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e] disabled:cursor-not-allowed disabled:opacity-50"
+                  className={`rounded-lg px-5 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50 ${
+                    isRequested && !isMember
+                      ? 'border border-amber-200 bg-amber-50 text-amber-700 hover:border-amber-300 hover:bg-amber-100'
+                      : 'bg-[#4a3728] text-white hover:bg-[#3a2a1e]'
+                  }`}
                 >
-                  {isMember ? 'Open Group' : isRequested ? 'Requested' : isFull ? 'Full' : isThisGroupJoining ? 'Joining...' : 'Join Group'}
+                  {actionLabel}
                 </button>
               </div>
             </div>
@@ -768,6 +817,50 @@ const GroupCard: React.FC<GroupCardProps> = ({ group }) => {
                   className="rounded-lg bg-[#4a3728] px-4 py-2 text-sm font-bold text-white hover:bg-[#3a2a1e]"
                 >
                   Yes, join
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      }
+
+      {/* NEW: Cancel request confirmation popup (same look as the Join popup) */}
+      {
+        showCancelConfirm &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4"
+            onClick={() => !cancelling && setShowCancelConfirm(false)}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="Confirm cancel join request"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-white p-5 shadow-2xl"
+            >
+              <h3 className="text-base font-bold text-[#4a3728]">Cancel join request?</h3>
+              <p className="mt-1 text-sm text-[#6b5847]">
+                Your request to join <b>{group.title}</b> will be withdrawn.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCancelConfirm(false)}
+                  disabled={cancelling}
+                  className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8] disabled:opacity-60"
+                >
+                  Keep request
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  disabled={cancelling}
+                  onClick={handleConfirmCancel}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                >
+                  {cancelling ? 'Cancelling...' : 'Yes, cancel'}
                 </button>
               </div>
             </div>

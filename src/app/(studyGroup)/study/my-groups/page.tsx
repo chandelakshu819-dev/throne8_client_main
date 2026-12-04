@@ -8,7 +8,7 @@ import {
   UserPlus, Settings, LogOut, MoreVertical, Target, TrendingUp,
   Award, MessageCircle, Bell, Search, Filter, ChevronRight, X,
   Trash2, Edit, CheckCircle, ChevronDown,
-  Check, ArrowRight, Layers, Compass
+  Check, ArrowRight, Layers, Compass, Send
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/core/store/store.hooks";
 import { updateGroup, deleteGroup, leaveGroup, selectMyGroups, selectMyGroupsLoading, selectGroupMembers, selectGroupMembersLoading, selectPendingRequests, selectPendingRequestsLoading, selectRespondToRequestLoading, selectAttendanceStatus, selectAttendancePercentage, selectUserStreak } from "@/hooks/studyGroup/features/groups/groupsSlice";
@@ -16,7 +16,7 @@ import { deleteGroupThunk, fetchUserStreakThunk, fetchAttendancePercentageThunk,
 import {useAuth} from "@/features/auth/hooks/useAuth";
 import { selectTimerStats } from "@/hooks/studyGroup/features/timer/timerSlice";
 import { getTimerStatsThunk } from "@/hooks/studyGroup/features/timer/timer.thunks";
-import StudyGroupService, { GroupCategory, GroupVisibility } from "@/lib/api/studyGroup.service";
+import StudyGroupService, { GroupCategory, GroupVisibility, MyRequestsResponse } from "@/lib/api/studyGroup.service";
 import { useGroupData } from "@/features/study-group/hooks/useGroupData";
 import { Group, SettingsModalProps } from "@/features/study-group/interface";
 import { STUDY_PAGE_WRAP } from "@/features/study-group/constants/pageLayout";
@@ -986,6 +986,75 @@ const GroupCard: React.FC<GroupCardProps> = memo(function GroupCard({ userId, gr
   );
 });
 
+// ─── RequestedGroupCard (pending join requests) ───────────────
+const RequestedGroupCard: React.FC<{
+  request: MyRequestsResponse;
+  group: any | undefined;
+  cancelling: boolean;
+  onCancel: (groupId: string) => void;
+}> = ({ request, group, cancelling, onCancel }) => {
+  const known = !!group && !group._missing;
+  const memberCount = group?.currentMemberCount ?? 0;
+  return (
+    <article className="flex h-full flex-col rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_12px_-4px_rgba(74,55,40,0.08)]">
+      <div className="rounded-t-2xl border-b border-[#e8dfd5] bg-gradient-to-br from-[#fbf7f2] via-[#f6ede5] to-[#f1e6da] px-4 sm:px-5 pt-4 pb-3.5">
+        <div className="flex items-start justify-between gap-2.5">
+          <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#3a2a1e] break-words leading-snug">
+            {known ? group.title : 'Private group'}
+          </h3>
+          <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+            <Clock size={10} /> Pending approval
+          </span>
+        </div>
+        <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-[#6b5847] line-clamp-2 min-h-[2.25rem]">
+          {known ? (group.description || 'No description added yet.') : 'Group details are not available yet.'}
+        </p>
+        {known && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
+              {group.category}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#d8cbbd] bg-[#f4ece3] px-2 py-0.5 text-[11px] font-semibold text-[#5c4636]">
+              {group.visibility === 'public'
+                ? <Globe size={11} className="text-[#8b7355]" />
+                : <Lock size={11} className="text-[#8b7355]" />}
+              {group.visibility === 'public' ? 'Public' : 'Private'}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 space-y-2 px-4 sm:px-5 py-3.5 text-xs text-[#6b5847]">
+        {known && (
+          <div className="flex items-center gap-1.5">
+            <Users size={13} className="text-[#8b7355]" />
+            {memberCount}/{group.capacity} members
+          </div>
+        )}
+        {request.message && (
+          <p className="italic line-clamp-2">&ldquo;{request.message}&rdquo;</p>
+        )}
+        <div className="flex items-center gap-1.5">
+          <Send size={13} className="text-[#8b7355]" />
+          Requested on {new Date(request.createdAt).toLocaleDateString()}
+        </div>
+      </div>
+
+      <div className="mt-auto flex items-center justify-between gap-3 rounded-b-2xl border-t border-[#efe7de] bg-[#fdfaf7] px-4 sm:px-5 py-3">
+        <span className="text-[11px] text-[#6b5847]">Waiting for the group leader</span>
+        <button
+          type="button"
+          onClick={() => onCancel(request.groupId)}
+          disabled={cancelling}
+          className="rounded-xl border border-red-200 px-3.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60"
+        >
+          {cancelling ? 'Cancelling…' : 'Cancel request'}
+        </button>
+      </div>
+    </article>
+  );
+};
+
 // ─── Main Page ─────────────────────────────────────────────────
 export default function MyGroups() {
   const router = useRouter();
@@ -1003,6 +1072,9 @@ export default function MyGroups() {
     getUserInfoSync,
     groupMembers: detailsMembers,
     isLoadingGroupMembers: detailsMembersLoading,
+    fetchMyJoinRequests,
+    myJoinRequests,
+    removeJoinRequestFromCache,
   } = useGroupData();
   const groups = myGroups as any[];
   const [activeTab, setActiveTab] = useState<string>("all");
@@ -1017,6 +1089,98 @@ export default function MyGroups() {
   const [leaveTarget, setLeaveTarget] = useState<any | null>(null);   // "Leave this group?" popup
   const [leaving, setLeaving] = useState<boolean>(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
+
+  // ── Requested tab: pending join requests ──
+  const [requestGroupDetails, setRequestGroupDetails] = useState<Record<string, any>>({});
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<string | null>(null); // groupId waiting for cancel confirmation
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  // Pending requests whose group isn't in "my groups" yet (approved ones drop out here)
+  const myGroupIds = useMemo(() => new Set(groups.map((g) => g.groupId)), [groups]);
+  const pendingRequests = useMemo(
+    () => (myJoinRequests ?? []).filter((r) => r.status === 'pending' && !myGroupIds.has(r.groupId)),
+    [myJoinRequests, myGroupIds]
+  );
+
+  const refreshRequests = useCallback(() => {
+    fetchMyJoinRequests(true);
+    dispatch(fetchMyGroupsThunk({ force: true }));
+  }, [dispatch, fetchMyJoinRequests]);
+
+  // Load on mount
+  useEffect(() => { fetchMyJoinRequests(true); }, [fetchMyJoinRequests]);
+
+  // Refresh when the user comes back to the browser tab
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshRequests(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refreshRequests]);
+
+  // While the Requested tab is open, check for approvals every 30s
+  useEffect(() => {
+    if (activeTab !== 'requested') return;
+    refreshRequests();
+    const id = setInterval(refreshRequests, 30_000);
+    return () => clearInterval(id);
+  }, [activeTab, refreshRequests]);
+
+  // Fetch group details for pending requests (private groups: getGroupById is 403, so fall back to search)
+  useEffect(() => {
+    const missing = pendingRequests.filter((r) => !requestGroupDetails[r.groupId]);
+    if (missing.length === 0) return;
+    let cancelled = false;
+    let pool: Promise<any[]> | null = null;
+    const loadPool = () =>
+      (pool ??= StudyGroupService.searchGroups({ limit: 50 }).then((r) => r.groups ?? []).catch(() => []));
+
+    (async () => {
+      const found: Record<string, any> = {};
+      await Promise.all(
+        missing.map(async (r) => {
+          try {
+            found[r.groupId] = await StudyGroupService.getGroupById(r.groupId);
+          } catch {
+            const hit = (await loadPool()).find((g: any) => g.groupId === r.groupId);
+            found[r.groupId] = hit ?? { groupId: r.groupId, _missing: true };
+          }
+        })
+      );
+      if (!cancelled) setRequestGroupDetails((prev) => ({ ...prev, ...found }));
+    })();
+    return () => { cancelled = true; };
+  }, [pendingRequests, requestGroupDetails]);
+
+  const requestedCards = useMemo(() => {
+    const q = searchQuery.toLowerCase();
+    return pendingRequests.filter((r) => {
+      const g = requestGroupDetails[r.groupId];
+      return !q || (g?.title ?? '').toLowerCase().includes(q) || (g?.description ?? '').toLowerCase().includes(q);
+    });
+  }, [pendingRequests, requestGroupDetails, searchQuery]);
+
+  // "Cancel request" clicked on a card → open the confirmation popup
+  const handleCancelRequest = (groupId: string): void => {
+    setCancelError(null);
+    setCancelTarget(groupId);
+  };
+
+  // Confirmed → withdraw the request
+  const handleConfirmCancelRequest = async (): Promise<void> => {
+    if (!cancelTarget) return;
+    setCancellingId(cancelTarget);
+    setCancelError(null);
+    try {
+      await StudyGroupService.cancelJoinRequest(cancelTarget);
+      removeJoinRequestFromCache(cancelTarget);
+      setCancelTarget(null);
+    } catch (err: any) {
+      setCancelError(err?.message || 'Failed to cancel request');
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   const handleLeaveGroup = (groupId: string): void => {
     dispatch(leaveGroupThunk(groupId))
@@ -1111,17 +1275,18 @@ export default function MyGroups() {
 
   // ESC closes the top-most popup first
   useEffect(() => {
-    if (!detailsGroup && !confirmGroup && !deleteTarget && !leaveTarget) return;
+    if (!detailsGroup && !confirmGroup && !deleteTarget && !leaveTarget && !cancelTarget) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (leaveTarget) { if (!leaving) setLeaveTarget(null); }
+      if (cancelTarget) { if (!cancellingId) setCancelTarget(null); }
+      else if (leaveTarget) { if (!leaving) setLeaveTarget(null); }
       else if (deleteTarget) { if (!deleting) setDeleteTarget(null); }
       else if (confirmGroup) setConfirmGroup(null);
       else setDetailsGroup(null);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [detailsGroup, confirmGroup, deleteTarget, deleting, leaveTarget, leaving]);
+  }, [detailsGroup, confirmGroup, deleteTarget, deleting, leaveTarget, leaving, cancelTarget, cancellingId]);
 
   // Load member/user info so the admin and members' names and avatars are available
   useEffect(() => {
@@ -1189,6 +1354,7 @@ export default function MyGroups() {
     { id: 'all', label: 'All Groups', count: stats.totalGroups, Icon: null },
     { id: 'created', label: 'Created', count: stats.createdGroups, Icon: Crown },
     { id: 'joined', label: 'Joined', count: stats.joinedGroups, Icon: UserPlus },
+    { id: 'requested', label: 'Requested', count: pendingRequests.length, Icon: Send },
   ] as const;
 
   return (
@@ -1314,7 +1480,31 @@ export default function MyGroups() {
         </section>
 
         {/* Groups Grid */}
-        {myGroupsLoading && groups.length === 0 ? (
+        {activeTab === 'requested' ? (
+          requestedCards.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+              {requestedCards.map((r) => (
+                <RequestedGroupCard
+                  key={r.joinRequestId}
+                  request={r}
+                  group={requestGroupDetails[r.groupId]}
+                  cancelling={cancellingId === r.groupId}
+                  onCancel={handleCancelRequest}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#e6ddd3] bg-white p-8 sm:p-12 text-center shadow-[0_2px_12px_-4px_rgba(74,55,40,0.06)]">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#e6ddd3] bg-gradient-to-br from-[#faf5ef] to-[#f1e6da]">
+                <Send size={28} className="text-[#8b7355]" />
+              </div>
+              <h3 className="text-lg sm:text-xl font-bold text-[#3a2a1e]">No pending requests</h3>
+              <p className="mx-auto mt-1.5 max-w-md text-xs sm:text-sm text-[#6b5847]">
+                Groups you have asked to join will show up here until the leader approves them.
+              </p>
+            </div>
+          )
+        ) : myGroupsLoading && groups.length === 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 animate-pulse" aria-label="Loading your groups">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="overflow-hidden rounded-2xl border border-[#e6ddd3] bg-white">
@@ -1689,6 +1879,46 @@ export default function MyGroups() {
                   className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
                 >
                   {leaving ? 'Leaving…' : 'Leave group'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Cancel request confirmation popup (Requested tab) */}
+        {cancelTarget && (
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4"
+            onClick={() => { if (!cancellingId) setCancelTarget(null); }}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="Confirm cancel join request"
+              className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-bold text-[#4a3728]">Cancel join request?</h3>
+              <p className="mt-1 text-sm text-[#6b5847]">
+                Your request to join <b>{requestGroupDetails[cancelTarget]?.title ?? 'this group'}</b> will be withdrawn.
+              </p>
+              {cancelError && <p className="mt-2 text-xs font-medium text-red-600">{cancelError}</p>}
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCancelTarget(null)}
+                  disabled={!!cancellingId}
+                  className="rounded-lg px-4 py-2 text-sm font-semibold text-[#4a3728] hover:bg-[#f6ede8] disabled:opacity-60"
+                >
+                  Keep request
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmCancelRequest}
+                  disabled={!!cancellingId}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
+                >
+                  {cancellingId ? 'Cancelling…' : 'Yes, cancel'}
                 </button>
               </div>
             </div>
