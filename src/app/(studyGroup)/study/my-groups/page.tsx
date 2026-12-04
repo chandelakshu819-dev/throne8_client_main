@@ -987,6 +987,7 @@ const GroupCard: React.FC<GroupCardProps> = memo(function GroupCard({ userId, gr
 });
 
 // ─── RequestedGroupCard (pending join requests) ───────────────
+// ─── RequestedGroupCard (pending join requests) ───────────────
 const RequestedGroupCard: React.FC<{
   request: MyRequestsResponse;
   group: any | undefined;
@@ -994,59 +995,117 @@ const RequestedGroupCard: React.FC<{
   onCancel: (groupId: string) => void;
 }> = ({ request, group, cancelling, onCancel }) => {
   const known = !!group && !group._missing;
-  const memberCount = group?.currentMemberCount ?? 0;
+  const memberCount = group?.currentMemberCount ?? group?.members ?? 0;
+  const message = request.message?.trim();
+
+  const metrics = [
+    { Icon: Users, v: known ? `${memberCount}/${group.capacity ?? '—'}` : '—', l: 'Members' },
+    { Icon: Target, v: known && group.goalHours ? `${group.goalHours}h` : '—', l: 'Daily Goal' },
+    { Icon: TrendingUp, v: '—', l: 'Streak' },
+    { Icon: Award, v: '—', l: 'Rank' },
+  ];
+
   return (
-    <article className="flex h-full flex-col rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_12px_-4px_rgba(74,55,40,0.08)]">
+    <article className="group relative flex h-full flex-col rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_12px_-4px_rgba(74,55,40,0.08)]">
+      {/* Card Header */}
       <div className="rounded-t-2xl border-b border-[#e8dfd5] bg-gradient-to-br from-[#fbf7f2] via-[#f6ede5] to-[#f1e6da] px-4 sm:px-5 pt-4 pb-3.5">
         <div className="flex items-start justify-between gap-2.5">
-          <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#3a2a1e] break-words leading-snug">
-            {known ? group.title : 'Private group'}
-          </h3>
-          <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#3a2a1e] break-words leading-snug">
+              {known ? group.title : 'Private group'}
+            </h3>
+            <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-[#6b5847] line-clamp-2 min-h-[2.25rem]">
+              {known
+                ? (group.description || 'No description added yet.')
+                : 'Group details are not available yet.'}
+            </p>
+          </div>
+          <span
+            title="Waiting for the group leader"
+            className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700"
+          >
             <Clock size={10} /> Pending approval
           </span>
         </div>
-        <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-[#6b5847] line-clamp-2 min-h-[2.25rem]">
-          {known ? (group.description || 'No description added yet.') : 'Group details are not available yet.'}
-        </p>
+
+        {/* Category, Visibility & Camera Badges */}
         {known && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
               {group.category}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#d8cbbd] bg-[#f4ece3] px-2 py-0.5 text-[11px] font-semibold text-[#5c4636]">
-              {group.visibility === 'public'
-                ? <Globe size={11} className="text-[#8b7355]" />
-                : <Lock size={11} className="text-[#8b7355]" />}
-              {group.visibility === 'public' ? 'Public' : 'Private'}
+            {group.visibility === 'public' ? (
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
+                <Globe size={11} className="text-[#8b7355]" />
+                Public
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#d8cbbd] bg-[#f4ece3] px-2 py-0.5 text-[11px] font-semibold text-[#5c4636]">
+                <Lock size={11} className="text-[#8b7355]" />
+                Private
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
+              {group.cameraRequired ? (
+                <Camera size={11} className="text-[#8b7355]" />
+              ) : (
+                <CameraOff size={11} className="text-[#9c8777]" />
+              )}
+              Camera {group.cameraRequired ? 'On' : 'Off'}
             </span>
           </div>
         )}
       </div>
 
-      <div className="flex-1 space-y-2 px-4 sm:px-5 py-3.5 text-xs text-[#6b5847]">
-        {known && (
-          <div className="flex items-center gap-1.5">
-            <Users size={13} className="text-[#8b7355]" />
-            {memberCount}/{group.capacity} members
+      {/* 4-Column Metrics */}
+      <div className="grid grid-cols-4 gap-2 border-b border-[#efe7de] px-4 sm:px-5 py-3.5">
+        {metrics.map(({ Icon, v, l }) => (
+          <div
+            key={l}
+            className="flex flex-col items-center justify-center rounded-xl border border-[#efe7de] bg-[#faf7f4] px-1.5 py-2 text-center"
+          >
+            <div className="flex items-center justify-center gap-1 text-[#3a2a1e]">
+              <Icon size={13} className="flex-shrink-0 text-[#8b7355]" />
+              <span className="text-sm sm:text-[15px] font-bold tabular-nums leading-none">{v}</span>
+            </div>
+            <span className="mt-1 max-w-full truncate text-[10px] sm:text-[11px] font-medium text-[#6b5847] leading-none">
+              {l}
+            </span>
           </div>
-        )}
-        {request.message && (
-          <p className="italic line-clamp-2">&ldquo;{request.message}&rdquo;</p>
-        )}
-        <div className="flex items-center gap-1.5">
-          <Send size={13} className="text-[#8b7355]" />
-          Requested on {new Date(request.createdAt).toLocaleDateString()}
-        </div>
+        ))}
       </div>
 
+      {/* Progress Section (empty until the request is approved) */}
+      <div className="flex-1 space-y-2.5 px-4 sm:px-5 py-3.5">
+        {['Study Time', 'Attendance'].map((l) => (
+          <div key={l} className="opacity-60">
+            <div className="mb-1.5 flex items-center justify-between text-xs">
+              <span className="font-semibold text-[#4a3728]">{l}</span>
+              <span className="font-bold tabular-nums text-[#6b5847]">—</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#efe7de]" />
+          </div>
+        ))}
+        {message && (
+          <p className="pt-0.5 text-xs italic text-[#6b5847] line-clamp-2">
+            &ldquo;{message}&rdquo;
+          </p>
+        )}
+      </div>
+
+      {/* Card Footer */}
       <div className="mt-auto flex items-center justify-between gap-3 rounded-b-2xl border-t border-[#efe7de] bg-[#fdfaf7] px-4 sm:px-5 py-3">
-        <span className="text-[11px] text-[#6b5847]">Waiting for the group leader</span>
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px] sm:text-xs text-[#6b5847]">
+          <Send size={12} className="flex-shrink-0 text-[#8b7355]" />
+          <span className="truncate">
+            Requested {new Date(request.createdAt).toLocaleDateString()}
+          </span>
+        </div>
         <button
           type="button"
           onClick={() => onCancel(request.groupId)}
           disabled={cancelling}
-          className="rounded-xl border border-red-200 px-3.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60"
+          className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-600 shadow-sm transition-all duration-150 hover:bg-red-50 active:scale-[0.98] disabled:opacity-60"
         >
           {cancelling ? 'Cancelling…' : 'Cancel request'}
         </button>
