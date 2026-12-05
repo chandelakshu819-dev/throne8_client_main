@@ -19,6 +19,8 @@ import {
   Loader2,
   RefreshCw,
   UserPlus,
+  Crown,
+  Plus,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/core/store/store.hooks';
 import {
@@ -106,7 +108,7 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 // ==========================================
 
 const INPUT_BASE =
-  'w-full rounded-xl border px-3 py-2.5 text-sm text-[#4a3728] placeholder:text-[#4a3728]/40 focus:outline-none focus:ring-2';
+  'w-full rounded-xl border px-3 py-2.5 text-base sm:text-sm text-[#4a3728] placeholder:text-[#4a3728]/40 focus:outline-none focus:ring-2';
 const INPUT_OK =
   'border-[#d4c4b5] bg-white focus:border-[#8b7355] focus:ring-[#8b7355]/25';
 const INPUT_ERR =
@@ -235,7 +237,7 @@ const Shell = ({
       <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
 
       {/* Fixed footer */}
-      {footer && <div className="flex-shrink-0 border-t border-[#ece3da] bg-white px-5 py-3">{footer}</div>}
+      {footer && <div className="flex-shrink-0 border-t border-[#ece3da] bg-white px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">{footer}</div>}
     </div>
   </div>
 );
@@ -276,6 +278,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   const [error, setError] = useState<string>(''); // general (non-field) errors
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [tagInput, setTagInput] = useState<string>('');
+  const [showTags, setShowTags] = useState<boolean>(false);
   const [shareTab, setShareTab] = useState<'link' | 'qr' | 'social'>('link');
 
   // ==========================================
@@ -472,6 +475,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
     setError('');
     setFieldErrors({});
     setShareTab('link');
+    setShowTags(false);
     onClose();
   };
 
@@ -882,13 +886,13 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
     {
       value: GroupVisibility.PUBLIC,
       label: 'Public',
-      hint: 'Anyone can find and join',
+      hint: 'Anyone can join',
       Icon: Globe,
     },
     {
       value: GroupVisibility.PRIVATE,
       label: 'Private',
-      hint: 'Members join by request',
+      hint: 'By request',
       Icon: Lock,
     },
   ];
@@ -966,44 +970,37 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="cg-category">Category *</Label>
-              <select
-                id="cg-category"
-                value={formData.category}
-                onChange={handleCategoryChange}
-                aria-invalid={!!fieldErrors.category}
-                className={inputCls('category')}
-              >
-                <option value="">Select category</option>
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-              <FieldError message={fieldErrors.category} />
-            </div>
-
-            <div>
-              <Label htmlFor="cg-leader" hint="You">
-                Leader
-              </Label>
-              <input
-                id="cg-leader"
-                type="text"
-                value={leaderName || 'Loading...'}
-                readOnly
-                className={`${INPUT_BASE} ${INPUT_OK} cursor-not-allowed !bg-[#f6ede8] text-[#6b5847]`}
-              />
-            </div>
+          <div>
+            <Label htmlFor="cg-category">Category *</Label>
+            <select
+              id="cg-category"
+              value={formData.category}
+              onChange={handleCategoryChange}
+              aria-invalid={!!fieldErrors.category}
+              className={inputCls('category')}
+            >
+              <option value="">Select category</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            <FieldError message={fieldErrors.category} />
           </div>
+
+          {/* Read-only, so shown as a plain line instead of a disabled-looking input */}
+          <p className="flex items-center gap-2 text-sm text-[#6b5847]">
+            <Crown size={16} className="text-[#8b7355]" />
+            <span>
+              Leader: <span className="font-medium text-[#4a3728]">{leaderName || 'Loading...'}</span> (you)
+            </span>
+          </p>
         </Section>
 
         {/* ── Group settings ── */}
         <Section title="Group settings">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="cg-goal" hint={`${GOAL_MIN} to ${GOAL_MAX}`}>
                 Daily goal (hours)
@@ -1042,8 +1039,9 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
             </div>
           </div>
 
-          {/* Tags */}
-          <div>
+          {/* Tags (optional): collapsed behind a link until needed */}
+          {showTags || formData.tags.length > 0 ? (
+            <div>
             <Label htmlFor="cg-tags" hint={`${formData.tags.length}/10`}>
               Tags
             </Label>
@@ -1086,11 +1084,20 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
               </div>
             )}
           </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowTags(true)}
+              className="flex items-center gap-1.5 text-sm font-semibold text-[#6b4e3d] hover:text-[#4a3728]"
+            >
+              <Plus size={16} /> Add tags
+            </button>
+          )}
         </Section>
 
         {/* ── Visibility ── */}
         <Section title="Visibility">
-          <div role="radiogroup" aria-label="Visibility" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div role="radiogroup" aria-label="Visibility" className="grid grid-cols-2 gap-2.5">
             {visibilityOptions.map(({ value, label, hint, Icon }) => {
               const selected = formData.visibility === value;
               return (
@@ -1100,14 +1107,14 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
                   role="radio"
                   aria-checked={selected}
                   onClick={() => toggleVisibility(value)}
-                  className={`flex items-center gap-3 rounded-xl border-2 p-3 text-left transition ${
+                  className={`flex items-center gap-2.5 rounded-xl border-2 p-2.5 text-left transition ${
                     selected
                       ? 'border-[#6b4e3d] bg-[#f6ede8]'
                       : 'border-[#ece3da] bg-white hover:border-[#d4c4b5]'
                   }`}
                 >
                   <span
-                    className={`grid h-10 w-10 flex-shrink-0 place-items-center rounded-lg ${
+                    className={`grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg ${
                       selected ? 'bg-[#4a3728] text-white' : 'bg-[#f3ece4] text-[#6b4e3d]'
                     }`}
                   >
