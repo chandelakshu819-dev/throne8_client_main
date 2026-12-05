@@ -438,7 +438,10 @@ export default function SessionRoomPage() {
         // never reach this point with a confirmed session, the backend blocks
         // them until the mentor has started.) The backend enforces the start
         // window, so "too early" / "expired" are shown to the user as before.
-        const normalizedStatus = String(normalized?.status || '').toLowerCase();
+        const linkedBooking = (normalized?.bookings || []).find(
+          (b: any) => String(b._id || b.id) === bookingId
+        );
+        const normalizedStatus = String(linkedBooking?.status || normalized?.status || '').toLowerCase();
         const isGroupSession = String(normalized?.sessionType || '').toLowerCase().includes('group');
         if (
           !isGroupSession &&
