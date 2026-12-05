@@ -594,7 +594,7 @@ export default function BecomeMentorModal({
                                             value={watch('college') || ''}
                                             onChange={(v) => setValue('college', v, { shouldValidate: true })}
                                             ariaInvalid={!!errors.college}
-                                            placeholder="Search your college (e.g. IIT Bombay, LNCT Bhopal)"
+                                            placeholder="Search your college"
                                             className={inputClass}
                                         />
                                         {errors.college && (
