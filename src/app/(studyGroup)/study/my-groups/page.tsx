@@ -1442,7 +1442,7 @@ export default function MyGroups() {
     <div className="min-h-full w-full bg-gradient-to-b from-[#f7f3ee] via-[#f5efe8] to-[#efe7dd]/60 pt-8 sm:pt-9 lg:pt-10 pb-20 lg:pb-10">
       <div className={STUDY_PAGE_WRAP}>
         {/* Page Header */}
-        <header className="mb-6 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <header className="mb-4 sm:mb-6 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <div className="flex min-w-0 flex-col items-start gap-2">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[#8b7355]/20 bg-white/90 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#6b5847] shadow-sm backdrop-blur-sm">
               <Layers size={12} className="text-[#8b7355]" />
@@ -1459,7 +1459,7 @@ export default function MyGroups() {
           <button
             type="button"
             onClick={() => router.push('/study/groups')}
-            className="inline-flex h-9 sm:h-10 shrink-0 items-center justify-center gap-1.5 self-start sm:self-center rounded-xl border border-[#dfd5ca] bg-white px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-[#4a3728] shadow-sm transition-all duration-200 hover:border-[#8b7355] hover:bg-[#faf5ef] active:scale-[0.98]"
+            className="hidden sm:inline-flex h-9 sm:h-10 shrink-0 items-center justify-center gap-1.5 self-start sm:self-center rounded-xl border border-[#dfd5ca] bg-white px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-[#4a3728] shadow-sm transition-all duration-200 hover:border-[#8b7355] hover:bg-[#faf5ef] active:scale-[0.98]"
           >
             <Compass size={15} className="text-[#8b7355]" />
             <span>Explore Groups</span>
@@ -1467,9 +1467,40 @@ export default function MyGroups() {
         </header>
 
         {/* Statistics Cards */}
+        {/* Mobile: Study hours + Avg attendance + Explore in one line */}
+        <section aria-label="Study summary" className="mb-4 flex items-stretch gap-2 sm:hidden">
+          {[
+            { Icon: Clock, v: `${formatCompactMetric(stats.totalStudyHours)}h`, l: 'Study Hours' },
+            { Icon: Award, v: `${formatCompactMetric(stats.avgAttendance)}%`, l: 'Avg Attendance' },
+          ].map(({ Icon, v, l }) => (
+            <div
+              key={l}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-[#e6ddd3] bg-gradient-to-br from-white via-[#fdfaf7] to-[#f6ede5] px-2.5 py-2 shadow-[0_2px_10px_-4px_rgba(74,55,40,0.06)]"
+            >
+              <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#8b7355] to-[#6b5847] text-white shadow-sm">
+                <Icon size={14} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-base font-extrabold leading-none tabular-nums text-[#3a2a1e]">{v}</div>
+                <div className="mt-1 truncate text-[11px] font-semibold leading-none text-[#6b5847]">{l}</div>
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => router.push('/study/groups')}
+            aria-label="Explore Groups"
+            title="Explore Groups"
+            className="flex w-11 flex-shrink-0 items-center justify-center rounded-2xl border border-[#dfd5ca] bg-white text-[#8b7355] shadow-sm transition-all active:scale-[0.97]"
+          >
+            <Compass size={18} />
+          </button>
+        </section>
+
+        {/* Desktop / tablet: full stats grid */}
         <section
           aria-label="Study group statistics"
-          className="mb-5 sm:mb-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5"
+          className="mb-5 sm:mb-6 hidden sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5"
         >
           {statCards.map(({ Icon, v, l, extra }) => (
             <div
