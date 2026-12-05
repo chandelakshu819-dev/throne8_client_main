@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import { useAppDispatch, useAppSelector } from "@/core/store/store.hooks";
 import {
   addGoalToDay,
+  toDateKey,
   GoalWithUI,
   selectAllGoals,
   selectGoalStats,
@@ -21,7 +22,7 @@ import {
   updateGoalThunk,
 } from "@/hooks/studyGroup/features/goals/goals.thunks";
 import GoalBoard from "./GoalBoard";
-import { getTodayDayName, getStatus } from "@/features/studyGroup/helper";
+import { getStatus } from "@/features/studyGroup/helper";
 import { Plus, CheckCircle2, Target, AlertCircle, Clock, AlertTriangle } from "lucide-react";
 
 // "2026-11-27" or "2026-11-27T00:00:00Z" -> local midnight.
@@ -52,7 +53,7 @@ export default function GoalsHeader() {
     dispatch(fetchAllGoalsThunk())
       .then((res: any) => {
         const goals = res.payload?.data ?? [];
-        const todayName = getTodayDayName(); // WeeklyTracker se import karo ya duplicate karo
+        const todayKey = toDateKey(new Date());
         // Compare whole days in local time, so a goal is still "active" on its last day
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -61,7 +62,7 @@ export default function GoalsHeader() {
           const start = parseLocalDate(goal.startDate);
           const end = parseLocalDate(goal.endDate);
           if (start <= today && end >= today) {
-            dispatch(addGoalToDay({ goal, day: todayName }));
+            dispatch(addGoalToDay({ goal, day: todayKey }));
           }
         });
       })

@@ -6,6 +6,7 @@ import {
   addGoalToDay,
   removeGoalFromDay,
   selectWeeklyGoals,
+  toDateKey,
   GoalWithUI,
 } from '@/hooks/studyGroup/features/goals/goalsSlice';
 import { fetchAllGoalsThunk, updateGoalThunk } from '@/hooks/studyGroup/features/goals/goals.thunks';
@@ -23,6 +24,7 @@ const parseLocalDate = (value: string) => {
 
 export default function WeeklyTracker() {
   const dispatch = useAppDispatch();
+  // Plan is keyed by real date: { "2026-12-05": [{ goalId, ... }] }
   const weeklyGoals = useAppSelector(selectWeeklyGoals);
   const allGoals = useAppSelector(state => state.goals.items);
 
@@ -33,6 +35,11 @@ export default function WeeklyTracker() {
   const weekDates = getWeekDates(weekOffset);
   const todayName = getTodayDayName();
   const [mobileDay, setMobileDay] = useState<DayName>(todayName);
+
+  const changeWeek = (delta: number) => {
+    setWeekOffset(w => w + delta);
+    setPickerDay(null);
+  };
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -45,14 +52,12 @@ export default function WeeklyTracker() {
     e.currentTarget.style.outline = '';
   };
 
-  // Put a goal on a day. If the day is outside the goal's dates, stretch the goal to include it.
-  const assignGoalToDay = async (goal: GoalWithUI, day: DayName, date: Date) => {
-    // Show the goal on the day straight away; stretch its dates in the background
-    dispatch(addGoalToDay({ goal, day }));
+  // Put a goal on a date. If the date is outside the goal's dates, stretch the goal to include it.
+  const assignGoalToDay = async (goal: GoalWithUI, date: Date) => {
+    // Show the goal on that date straight away; stretch its dates in the background
+    dispatch(addGoalToDay({ goal, day: toDateKey(date) }));
 
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const dateStr = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-
+    const dateStr = toDateKey(date);
     const dropDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const goalStart = parseLocalDate(goal.startDate);
     const goalEnd = parseLocalDate(goal.endDate);
@@ -66,19 +71,19 @@ export default function WeeklyTracker() {
     }
   };
 
-  const handleDrop = async (e: React.DragEvent<HTMLDivElement>, day: DayName, date: Date) => {
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>, date: Date) => {
     e.preventDefault();
     e.currentTarget.style.background = '';
     e.currentTarget.style.outline = '';
     try {
       const goal: GoalWithUI = JSON.parse(e.dataTransfer.getData('goal'));
-      await assignGoalToDay(goal, day, date);
+      await assignGoalToDay(goal, date);
     } catch { }
   };
 
-  const handlePick = async (goal: GoalWithUI, day: DayName, date: Date) => {
+  const handlePick = async (goal: GoalWithUI, date: Date) => {
     setPickerDay(null);
-    await assignGoalToDay(goal, day, date);
+    await assignGoalToDay(goal, date);
   };
 
   const handleChipClick = (day: DayName, goalId: string, goalTitle: string, color: string) => {
@@ -93,13 +98,15 @@ export default function WeeklyTracker() {
 
   const goToThisWeek = () => {
     setWeekOffset(0);
+    setPickerDay(null);
     setMobileDay(todayName);
   };
 
   const renderDay = (day: DayName, i: number, single: boolean) => {
     const isToday = weekOffset === 0 && day === todayName;
     const date = weekDates[i];
-    const dayGoals = (weeklyGoals[day] || [])
+    const dateKey = toDateKey(date);
+    const dayGoals = (weeklyGoals[dateKey] || [])
       .map((g: any) => allGoals.find(a => a.goalId === g.goalId))
       .filter(Boolean) as GoalWithUI[];
     const available = allGoals.filter(g => !dayGoals.some(d => d.goalId === g.goalId));
@@ -109,7 +116,7 @@ export default function WeeklyTracker() {
         key={day}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        onDrop={(e) => handleDrop(e, day, date)}
+        onDrop={(e) => handleDrop(e, date)}
         className={`flex min-h-[220px] flex-col rounded-xl border p-3 transition-colors ${
           isToday ? 'border-2 border-[#4a3728] bg-[#faf6f1]' : 'border-[#e0d8cf] bg-white'
         }`}
@@ -161,7 +168,7 @@ export default function WeeklyTracker() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    dispatch(removeGoalFromDay({ day, goalId: goal.goalId }));
+                    dispatch(removeGoalFromDay({ day: dateKey, goalId: goal.goalId }));
                   }}
                   className={`flex flex-shrink-0 items-center justify-center rounded text-[#6b5847] transition-opacity hover:bg-red-50 hover:text-red-600 focus:opacity-100 [@media(hover:none)]:opacity-100 ${
                     single ? 'h-8 w-8' : 'h-5 w-5 opacity-0 group-hover:opacity-100'
@@ -192,7 +199,7 @@ export default function WeeklyTracker() {
               available.map(g => (
                 <button
                   key={g.goalId}
-                  onClick={() => handlePick(g, day, date)}
+                  onClick={() => handlePick(g, date)}
                   className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-[#4a3728] hover:bg-[#f6ede8]"
                 >
                   <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full" style={{ backgroundColor: g.color || '#4a3728' }} />
@@ -233,7 +240,7 @@ export default function WeeklyTracker() {
         {/* Week navigation */}
         <div className="mb-4 flex items-center justify-between gap-2">
           <button
-            onClick={() => setWeekOffset(w => w - 1)}
+            onClick={() => changeWeek(-1)}
             aria-label="Previous week"
             className="flex h-9 items-center gap-1.5 rounded-lg border border-[#d4c4b5] bg-white px-3 text-sm font-semibold text-[#4a3728] transition-colors hover:bg-[#f6ede8]"
           >
@@ -253,7 +260,7 @@ export default function WeeklyTracker() {
           </div>
 
           <button
-            onClick={() => setWeekOffset(w => w + 1)}
+            onClick={() => changeWeek(1)}
             aria-label="Next week"
             className="flex h-9 items-center gap-1.5 rounded-lg border border-[#d4c4b5] bg-white px-3 text-sm font-semibold text-[#4a3728] transition-colors hover:bg-[#f6ede8]"
           >
@@ -272,7 +279,7 @@ export default function WeeklyTracker() {
             {DAYS.map((day, i) => {
               const isToday = weekOffset === 0 && day === todayName;
               const selected = mobileDay === day;
-              const count = (weeklyGoals[day] || []).length;
+              const count = (weeklyGoals[toDateKey(weekDates[i])] || []).length;
               return (
                 <button
                   key={day}

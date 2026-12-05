@@ -26,15 +26,15 @@ export interface WeeklyGoal {
   completed: boolean;
 }
 
-export interface WeeklyGoals {
-  Monday: WeeklyGoal[];
-  Tuesday: WeeklyGoal[];
-  Wednesday: WeeklyGoal[];
-  Thursday: WeeklyGoal[];
-  Friday: WeeklyGoal[];
-  Saturday: WeeklyGoal[];
-  Sunday: WeeklyGoal[];
-}
+// Weekly plan is keyed by real date ("YYYY-MM-DD"), so a goal planned for
+// 4 Jul 2026 does not also show on every other Saturday.
+export type WeeklyGoals = Record<string, WeeklyGoal[]>;
+
+// Local-date key, e.g. "2026-12-05" (not UTC, so it is correct in IST too)
+export const toDateKey = (d: Date) => {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
 
 // Default palette — only used when a goal has no saved color yet
 const GOAL_COLORS = [
@@ -98,15 +98,7 @@ interface GoalsState {
 const initialState: GoalsState = {
   items: [],
   activeGoals: [],
-  weeklyGoals: {
-    Monday: [],
-    Tuesday: [],
-    Wednesday: [],
-    Thursday: [],
-    Friday: [],
-    Saturday: [],
-    Sunday: [],
-  },
+  weeklyGoals: {},
   stats: null,
   loading: false,
   createLoading: false,
@@ -119,28 +111,25 @@ const goalsSlice = createSlice({
   name: "goals",
   initialState,
   reducers: {
-    // Weekly tracker — local only (drag & drop)
+    // Weekly tracker — local only. `day` is a date key like "2026-12-05" (see toDateKey)
     addGoalToDay: (
       state,
       action: PayloadAction<{ goal: GoalWithUI; day: string }>
     ) => {
-      const dayKey = action.payload.day as keyof WeeklyGoals;
-      if (state.weeklyGoals[dayKey]) {
-        const exists = state.weeklyGoals[dayKey].some(
+      const key = action.payload.day;
+      const list = (state.weeklyGoals[key] ??= []);
+      const exists = list.some((g) => g.goalId === action.payload.goal.goalId);
+      if (!exists) {
+        // Prefer the color stored on the goal in state (payload may be a raw API goal)
+        const stateGoal = state.items.find(
           (g) => g.goalId === action.payload.goal.goalId
         );
-        if (!exists) {
-          // Prefer the color stored on the goal in state (payload may be a raw API goal)
-          const stateGoal = state.items.find(
-            (g) => g.goalId === action.payload.goal.goalId
-          );
-          state.weeklyGoals[dayKey].push({
-            goalId: action.payload.goal.goalId,
-            title: action.payload.goal.title,
-            color: stateGoal?.color ?? action.payload.goal.color,
-            completed: false,
-          });
-        }
+        list.push({
+          goalId: action.payload.goal.goalId,
+          title: action.payload.goal.title,
+          color: stateGoal?.color ?? action.payload.goal.color,
+          completed: false,
+        });
       }
     },
 
@@ -148,8 +137,7 @@ const goalsSlice = createSlice({
       state,
       action: PayloadAction<{ day: string; goalId: string }>
     ) => {
-      const dayKey = action.payload.day as keyof WeeklyGoals;
-      const goal = state.weeklyGoals[dayKey]?.find(
+      const goal = state.weeklyGoals[action.payload.day]?.find(
         (g) => g.goalId === action.payload.goalId
       );
       if (goal) goal.completed = !goal.completed;
@@ -159,9 +147,9 @@ const goalsSlice = createSlice({
       state,
       action: PayloadAction<{ day: string; goalId: string }>
     ) => {
-      const dayKey = action.payload.day as keyof WeeklyGoals;
-      if (state.weeklyGoals[dayKey]) {
-        state.weeklyGoals[dayKey] = state.weeklyGoals[dayKey].filter(
+      const key = action.payload.day;
+      if (state.weeklyGoals[key]) {
+        state.weeklyGoals[key] = state.weeklyGoals[key].filter(
           (g) => g.goalId !== action.payload.goalId
         );
       }
