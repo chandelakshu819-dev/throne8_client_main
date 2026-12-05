@@ -180,18 +180,55 @@ const ResultCard = ({
   const fillPct    = Math.min((group.currentMemberCount / group.capacity) * 100, 100);
   const showCancel = isRequested && !isMember;
 
+  // Admin (group leader) profile picture, same lookup the My Groups cards use
+  const { getUserInfo, getUserInfoSync } = useGroupData() as any;
+  const readAvatar = (info: any): string | undefined =>
+    info?.avatar || info?.profilePicture || info?.image || undefined;
+  const [adminAvatar, setAdminAvatar] = useState<string | undefined>(() => {
+    try {
+      return group.leaderId ? readAvatar(getUserInfoSync?.(group.leaderId)) : undefined;
+    } catch {
+      return undefined;
+    }
+  });
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    if (!group.leaderId || typeof getUserInfo !== 'function') return;
+    let cancelled = false;
+    Promise.resolve(getUserInfo(group.leaderId))
+      .then((info: any) => {
+        const url = readAvatar(info);
+        if (cancelled || !url) return;
+        setAdminAvatar(url);
+        setAvatarFailed(false);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [group.leaderId]);
+
   return (
     <div
       // Every row opens its details
       onClick={() => onSelect(group)}
       className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#ece3da] bg-white p-3 transition hover:border-[#d4c4b5] hover:shadow-sm"
     >
-      {/* Avatar */}
-      <div className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#8b7355] to-[#4a3728] shadow-sm">
-        <span className="text-sm font-black text-white">
-          {group.title?.charAt(0)?.toUpperCase() ?? 'G'}
-        </span>
-      </div>
+      {/* Admin profile picture (falls back to the group's first letter) */}
+      {adminAvatar && !avatarFailed ? (
+        <img
+          src={adminAvatar}
+          alt="Group admin"
+          onError={() => setAvatarFailed(true)}
+          className="h-11 w-11 flex-shrink-0 rounded-xl border border-[#ece3da] object-cover shadow-sm"
+        />
+      ) : (
+        <div className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#8b7355] to-[#4a3728] shadow-sm">
+          <span className="text-sm font-black text-white">
+            {group.title?.charAt(0)?.toUpperCase() ?? 'G'}
+          </span>
+        </div>
+      )}
 
       {/* Info */}
       <div className="min-w-0 flex-1">
@@ -203,10 +240,13 @@ const ResultCard = ({
           }
         </div>
 
-        <p className="mt-0.5 truncate text-xs text-[#6b5847]">
-          {group.category}
-          <span className="mx-1.5 text-[#c4b5a5]">·</span>
-          {group.currentMemberCount}/{group.capacity} members
+        <p className="mt-0.5 text-xs text-[#6b5847] sm:truncate">
+          <span className="block truncate sm:inline">{group.category}</span>
+          <span className="mx-1.5 hidden text-[#c4b5a5] sm:inline">·</span>
+          <span>
+            {group.currentMemberCount}/{group.capacity}
+            <span className="hidden sm:inline"> members</span>
+          </span>
           <span className="mx-1.5 text-[#c4b5a5]">·</span>
           {isFull
             ? <span className="font-semibold text-red-500">Full</span>
@@ -501,12 +541,12 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
       />
 
       {/* Modal */}
-      <div className={`pointer-events-none ${OVERLAY_AREA} z-50 flex items-center justify-center p-3 sm:p-4`}>
+      <div className={`pointer-events-none ${OVERLAY_AREA} z-50 flex items-end justify-center p-0 sm:items-center sm:p-4`}>
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Filter groups"
-          className="pointer-events-auto flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#ece3da] bg-white shadow-2xl"
+          className="pointer-events-auto flex h-full max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border border-[#ece3da] bg-white shadow-2xl sm:h-auto sm:max-h-[85vh] sm:rounded-2xl"
         >
 
           {/* ── Header ── */}
@@ -530,16 +570,16 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
           </div>
 
           {/* ── Body ── */}
-          <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-visible">
 
             {/* Left: filters (always visible on desktop, toggled on mobile) */}
             <div
-              className={`${showFilters ? 'flex' : 'hidden'} max-h-[50%] w-full flex-shrink-0 flex-col gap-5 overflow-y-auto border-b border-[#ece3da] bg-[#fdf9f6] p-4 md:flex md:max-h-none md:w-64 md:border-b-0 md:border-r`}
+              className={`${showFilters ? 'flex' : 'hidden'} w-full flex-shrink-0 flex-col gap-4 border-b border-[#ece3da] bg-[#fdf9f6] p-3 md:flex md:gap-5 md:p-4 md:w-64 md:overflow-y-auto md:border-b-0 md:border-r`}
             >
               {/* Category */}
               <div>
                 <SectionLabel>Category</SectionLabel>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
                   {CATEGORIES.map(cat => {
                     const selected = filters.categories.includes(cat.value);
                     return (
@@ -548,7 +588,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                         type="button"
                         aria-pressed={selected}
                         onClick={() => toggleCategory(cat.value)}
-                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                        className={`flex-shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition ${
                           selected
                             ? 'bg-[#4a3728] text-white shadow-sm'
                             : 'border border-[#e0d8cf] bg-white text-[#4a3728] hover:border-[#8b7355]'
@@ -561,6 +601,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3 md:flex md:flex-col md:gap-5">
               {/* Visibility */}
               <div>
                 <SectionLabel>Visibility</SectionLabel>
@@ -590,6 +631,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
                   ]}
                 />
               </div>
+              </div>
 
               {/* More options */}
               <div>
@@ -618,10 +660,10 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
             </div>
 
             {/* Right: results */}
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-h-0 min-w-0 flex-col md:flex-1">
 
               {/* Toolbar */}
-              <div className="flex flex-shrink-0 items-center justify-between gap-2 px-4 py-3">
+              <div className="sticky top-0 z-10 flex flex-shrink-0 items-center justify-between gap-2 border-b border-[#ece3da] bg-white px-4 py-3 md:static md:border-b-0">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[#2a1810]">
                   <Search className="h-4 w-4 text-[#8b7355]" />
                   {searchLoading
@@ -654,7 +696,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
               </div>
 
               {/* Results list */}
-              <div className="min-h-[200px] flex-1 overflow-y-auto px-4 pb-4">
+              <div className="px-3 pb-4 pt-3 md:min-h-[200px] md:flex-1 md:overflow-y-auto md:px-4 md:pt-0">
                 {searchLoading && (
                   <div className="flex items-center justify-center py-16">
                     <div className="flex flex-col items-center gap-3">
@@ -701,7 +743,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
           </div>
 
           {/* ── Footer ── */}
-          <div className="flex flex-shrink-0 items-center justify-between gap-3 border-t border-[#ece3da] bg-white px-5 py-3">
+          <div className="flex flex-shrink-0 items-center justify-between gap-3 border-t border-[#ece3da] bg-white px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
             <button
               onClick={handleReset}
               disabled={activeFilterCount === 0}
