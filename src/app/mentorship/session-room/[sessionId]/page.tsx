@@ -948,21 +948,23 @@ export default function SessionRoomPage() {
         </div>
       )}
       {/* Header */}
-      <div style={{ backgroundColor: '#4a3728', padding: '12px 24px', flexShrink: 0, position: 'relative' }}>
+      <div style={{ backgroundColor: '#4a3728', padding: isMentor ? '6px 16px' : '12px 24px', flexShrink: 0, position: 'relative' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h1 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>
+          <h1 style={{ fontSize: isMentor ? 14 : 18, fontWeight: 600, margin: 0 }}>
             {sessionData.title || 'Mentorship Session'}
           </h1>
           <span style={{ fontSize: 13, opacity: 0.85 }}>
             {peers.length > 0 ? 'Connected' : peerNotified ? 'Waiting — other person notified' : 'Waiting for other participant...'}
           </span>
         </div>
+        {!isMentor && (
         <div style={{ display: 'flex', gap: 16, marginTop: 4, fontSize: 12, opacity: 0.8 }}>
           <span>{formatDate(sessionData.scheduledAt || sessionData.startTime)}</span>
           <span>{formatTime(sessionData.scheduledAt || sessionData.startTime)}</span>
           {sessionData.duration && <span>{sessionData.duration} min</span>}
           {sessionData.status && <span style={{ textTransform: 'uppercase', fontWeight: 600 }}>{sessionData.status}</span>}
         </div>
+        )}
       </div>
 
       {presenceToast && (
