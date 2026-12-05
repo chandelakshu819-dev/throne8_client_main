@@ -1,3 +1,5 @@
+//src/features/study-group/modals/StudySidebar.tsx
+
 "use client";
 
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
