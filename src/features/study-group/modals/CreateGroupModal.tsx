@@ -1,3 +1,4 @@
+//src/features/study-group/modals/StudySidebar.tsx
 // CreateGroupModal.tsx - Next.js TypeScript Version
 'use client';
 

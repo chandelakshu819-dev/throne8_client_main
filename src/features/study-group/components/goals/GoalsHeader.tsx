@@ -1,5 +1,6 @@
-'use client';
 // src/features/studyGroup/components/goals/GoalsHeader.tsx
+
+'use client';
 import React, { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/core/store/store.hooks';
 import { addGoalToDay, GoalWithUI, selectAllGoals, selectGoalStats } from '@/hooks/studyGroup/features/goals/goalsSlice';

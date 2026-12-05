@@ -1,5 +1,7 @@
-"use client";
 // src/features/studyGroup/components/goalsHeader.tsx
+
+"use client";
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useAppDispatch, useAppSelector } from "@/core/store/store.hooks";
@@ -20,7 +22,7 @@ import {
 } from "@/hooks/studyGroup/features/goals/goals.thunks";
 import GoalBoard from "./GoalBoard";
 import { getTodayDayName, getStatus } from "@/features/studyGroup/helper";
-import { Plus, CheckCircle2, Target, AlertCircle, Clock } from "lucide-react";
+import { Plus, CheckCircle2, Target, AlertCircle, Clock, AlertTriangle } from "lucide-react";
 
 // "2026-11-27" or "2026-11-27T00:00:00Z" -> local midnight.
 // new Date('YYYY-MM-DD') is UTC, which shifts the day in zones like IST.
@@ -40,11 +42,12 @@ export default function GoalsHeader() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<GoalWithUI | null>(null);
   const [loadingGoals, setLoadingGoals] = useState(true);
+  // Replaces alert(): message shown in a popup
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Delete confirmation popup
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  // useEffect(() => {
-  //   dispatch(fetchAllGoalsThunk());
-  //   dispatch(fetchGoalStatsThunk());
-  // }, [dispatch]);
   useEffect(() => {
     dispatch(fetchAllGoalsThunk())
       .then((res: any) => {
@@ -65,6 +68,16 @@ export default function GoalsHeader() {
       .finally(() => setLoadingGoals(false));
     dispatch(fetchGoalStatsThunk());
   }, [dispatch]);
+
+  // Close the error popup with Escape
+  useEffect(() => {
+    if (!errorMessage) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setErrorMessage(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [errorMessage]);
 
   // Summary numbers, worked out from the goals themselves so they always match the cards.
   const { overdueCount, activeCount, doneCount, totalCount, hoursDone, hoursTarget } = useMemo(() => {
@@ -98,7 +111,9 @@ export default function GoalsHeader() {
     const res: any = await dispatch(createGoalThunk(data));
     if (res?.error) {
       // Keep the modal open so the user does not lose what they typed
-      alert(typeof res.payload === "string" ? res.payload : "Could not create the goal. Please try again.");
+      setErrorMessage(
+        typeof res.payload === "string" ? res.payload : "Could not create the goal. Please try again."
+      );
       return;
     }
     dispatch(fetchGoalStatsThunk({ force: true }));
@@ -109,18 +124,47 @@ export default function GoalsHeader() {
     if (!editingGoal) return;
     const res: any = await dispatch(updateGoalThunk({ goalId: editingGoal.goalId, data }));
     if (res?.error) {
-      alert(typeof res.payload === "string" ? res.payload : "Could not save the goal. Please try again.");
+      setErrorMessage(
+        typeof res.payload === "string" ? res.payload : "Could not save the goal. Please try again."
+      );
       return;
     }
     dispatch(fetchGoalStatsThunk({ force: true }));
     setEditingGoal(null);
   };
 
-  const handleDelete = useCallback(async (goalId: string) => {
-    if (!confirm("Delete this goal?")) return;
-    await dispatch(deleteGoalThunk(goalId));
+  // Called by the card's trash button: only opens the confirmation popup.
+  const handleDelete = useCallback((goalId: string) => {
+    setDeleteTargetId(goalId);
+  }, []);
+
+  // Runs only after the user clicks "Delete" in the popup.
+  const confirmDelete = async () => {
+    if (!deleteTargetId) return;
+    setDeleting(true);
+    const res: any = await dispatch(deleteGoalThunk(deleteTargetId));
+    setDeleting(false);
+    setDeleteTargetId(null);
+    if (res?.error) {
+      setErrorMessage(
+        typeof res.payload === "string" ? res.payload : "Could not delete the goal. Please try again."
+      );
+      return;
+    }
     dispatch(fetchGoalStatsThunk({ force: true }));
-  }, [dispatch]);
+  };
+
+  const goalToDelete = (goals as any[]).find((g) => g.goalId === deleteTargetId);
+
+  // Close the delete popup with Escape
+  useEffect(() => {
+    if (!deleteTargetId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !deleting) setDeleteTargetId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [deleteTargetId, deleting]);
 
   // handleDelete ke baad ye function add karo
   const handleMarkComplete = async (goal: GoalWithUI) => {
@@ -241,6 +285,101 @@ export default function GoalsHeader() {
           onClose={() => setEditingGoal(null)}
           onSave={handleUpdate}
         />
+      )}
+
+      {/* Delete confirmation popup (replaces confirm()) */}
+      {deleteTargetId && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          onClick={() => !deleting && setDeleteTargetId(null)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-goal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-[#f6ede8] p-5 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-red-100 text-red-500">
+                <AlertTriangle size={20} />
+              </div>
+              <div className="min-w-0">
+                <h2 id="delete-goal-title" className="text-base font-bold text-[#4a3728]">
+                  Delete this goal?
+                </h2>
+                <p className="mt-1 break-words text-sm text-[#6b5847]">
+                  {goalToDelete?.title ? (
+                    <>
+                      <span className="font-semibold text-[#4a3728]">{goalToDelete.title}</span> and its
+                      logged progress will be removed.
+                    </>
+                  ) : (
+                    "This goal and its logged progress will be removed."
+                  )}{" "}
+                  This action can&apos;t be undone.
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTargetId(null)}
+                className="rounded-lg border border-[#e0d8cf] bg-white/80 px-4 py-2 text-sm font-semibold text-[#4a3728] transition-all hover:bg-white disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                autoFocus
+                disabled={deleting}
+                onClick={confirmDelete}
+                className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-red-600 disabled:opacity-60"
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error popup (replaces alert()) */}
+      {errorMessage && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          onClick={() => setErrorMessage(null)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="goal-error-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-[#e0d8cf] bg-[#f6ede8] p-5 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-red-100 text-red-500">
+                <AlertTriangle size={20} />
+              </div>
+              <div className="min-w-0">
+                <h2 id="goal-error-title" className="text-base font-bold text-[#4a3728]">
+                  Something went wrong
+                </h2>
+                <p className="mt-1 break-words text-sm text-[#6b5847]">{errorMessage}</p>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setErrorMessage(null)}
+                className="rounded-lg bg-[#4a3728] px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-[#3a2a1e]"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

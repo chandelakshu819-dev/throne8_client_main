@@ -1,3 +1,5 @@
+//src/features/studyGroup/components/CreateGoalModal.tsx
+
 'use client';
 
 import React, { useState } from 'react';
