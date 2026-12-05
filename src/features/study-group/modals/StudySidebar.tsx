@@ -267,8 +267,9 @@ const StudySidebar = () => {
     setIsCreateGroupOpen(false);
   }, []);
 
-  // Opening one modal closes the other
+  // Opening one modal closes the other (and the mobile sidebar, so the modal is visible)
   const handleAction = useCallback((action: SidebarAction) => {
+    setIsMobileSidebarOpen(false);
     if (action === "filter") {
       setIsCreateGroupOpen(false);
       setIsFilterOpen(true);

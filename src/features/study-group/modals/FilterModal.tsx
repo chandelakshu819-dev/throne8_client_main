@@ -60,6 +60,10 @@ const CATEGORIES = [
   { label: 'Other',        value: GroupCategory.OTHER },
 ];
 
+// Overlay area: starts below the 65px navbar, and (on lg+) to the right of the 18rem sidebar,
+// so the navbar and sidebar stay clear and clickable while a modal is open.
+const OVERLAY_AREA = 'fixed inset-x-0 bottom-0 top-[65px] lg:left-72';
+
 // ─── Small building blocks ────────────────────────────────────────────────────
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
@@ -490,19 +494,19 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
 
   return (
     <>
-      {/* Backdrop */}
+      {/* Backdrop - starts below the navbar (and right of the sidebar on lg+) so both stay clear */}
       <div
-        className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
+        className={`${OVERLAY_AREA} z-50 bg-black/40 backdrop-blur-sm`}
         onClick={onClose}
       />
 
       {/* Modal */}
-      <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+      <div className={`pointer-events-none ${OVERLAY_AREA} z-50 flex items-center justify-center p-3 sm:p-4`}>
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Filter groups"
-          className="pointer-events-auto flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#ece3da] bg-white shadow-2xl"
+          className="pointer-events-auto flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#ece3da] bg-white shadow-2xl"
         >
 
           {/* ── Header ── */}
@@ -749,14 +753,14 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
 
         return (
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+            className={`${OVERLAY_AREA} z-[60] flex items-center justify-center bg-black/40 p-4`}
             onClick={() => setDetailsGroup(null)}
           >
             <div
               role="dialog"
               aria-modal="true"
               aria-label="Group details"
-              className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+              className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
               onClick={e => e.stopPropagation()}
             >
               {/* Title */}
@@ -894,7 +898,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
       {/* ── Open confirmation popup ── */}
       {confirmGroup && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+          className={`${OVERLAY_AREA} z-[70] flex items-center justify-center bg-black/50 p-4`}
           onClick={() => setConfirmGroup(null)}
         >
           <div
@@ -929,7 +933,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
       {/* ── Join confirmation popup ── */}
       {joinConfirmGroup && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+          className={`${OVERLAY_AREA} z-[70] flex items-center justify-center bg-black/50 p-4`}
           onClick={() => setJoinConfirmGroup(null)}
         >
           <div
@@ -964,7 +968,7 @@ const FilterModal: React.FC<FilterModalProps> = ({ isOpen, onClose, onApply }) =
       {/* ── NEW: Cancel request confirmation popup ── */}
       {cancelConfirmGroup && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+          className={`${OVERLAY_AREA} z-[70] flex items-center justify-center bg-black/50 p-4`}
           onClick={() => { if (!cancelling) setCancelConfirmGroup(null); }}
         >
           <div

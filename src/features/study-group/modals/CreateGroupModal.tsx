@@ -184,7 +184,9 @@ const Switch = ({
   </button>
 );
 
-// Shared dialog shell: bottom sheet on phones, centered card on larger screens
+// Shared dialog shell: bottom sheet on phones, centered card on larger screens.
+// The overlay starts below the 65px navbar (and right of the 18rem sidebar on lg+),
+// so the navbar and sidebar stay clear and clickable while the modal is open.
 const Shell = ({
   title,
   subtitle,
@@ -202,12 +204,12 @@ const Shell = ({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) => (
-  <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center sm:p-4">
+  <div className="fixed inset-x-0 bottom-0 top-[65px] z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center sm:p-4 lg:left-72">
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className={`flex max-h-[95dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[#ece3da] bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-2xl ${maxWidth}`}
+      className={`flex max-h-full w-full flex-col overflow-hidden rounded-t-2xl border border-[#ece3da] bg-white shadow-2xl sm:max-h-[85vh] sm:rounded-2xl ${maxWidth}`}
     >
       {/* Header */}
       <div className="flex flex-shrink-0 items-center justify-between border-b border-[#ece3da] px-5 py-4">
