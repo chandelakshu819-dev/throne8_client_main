@@ -393,7 +393,7 @@ const AddEducationModal: React.FC<AddEducationModalProps> = ({
                                         handleChange({ target: { name: 'schoolCollegeName', value: v } } as React.ChangeEvent<HTMLInputElement>)
                                     }
                                     ariaInvalid={!!errors.schoolCollegeName}
-                                    placeholder="e.g., IIT Bombay, LNCT Bhopal, MANIT"
+                                    placeholder="Enter your college / school name"
                                     className={`w-full px-4 py-2 rounded-xl border-2 focus:outline-none transition-colors duration-200 text-[#4a3728] ${errors.schoolCollegeName
                                         ? 'border-red-500 bg-red-50 focus:border-red-600'
                                         : 'border-[#e0d8cf] bg-white/50 focus:border-[#4a3728]'

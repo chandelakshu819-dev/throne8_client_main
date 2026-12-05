@@ -9,46 +9,188 @@ import CollegeAutocomplete from './CollegeAutocomplete';
 import { RegistrationData } from '../interface';
 
 const VALID_DEGREES = [
+  // School
+  '10th (Secondary)',
+  '12th (Senior Secondary)',
+  // Diploma / certificate
+  'Diploma',
+  'Polytechnic Diploma',
+  'PG Diploma',
+  'Certificate Course',
+  'ITI',
+  // Undergraduate
   'B.Tech',
   'B.E',
   'B.Sc',
+  'B.Sc (Hons)',
   'BCA',
+  'BBA',
   'B.Com',
+  'B.Com (Hons)',
   'B.A',
+  'B.A (Hons)',
+  'B.Arch',
+  'B.Des',
+  'B.Pharm',
+  'B.Ed',
+  'B.Voc',
+  'BMS',
+  'BBM',
+  'BFA',
+  'BHM',
+  'BJMC',
+  'BPT',
+  'B.Sc Nursing',
+  'BDS',
+  'BAMS',
+  'BHMS',
+  'MBBS',
+  'LLB',
+  'BA LLB',
+  'BBA LLB',
+  'Integrated B.Tech + M.Tech',
+  'Integrated M.Sc',
+  // Postgraduate
   'M.Tech',
   'M.E',
   'M.Sc',
   'MCA',
+  'MBA',
+  'PGDM',
   'M.Com',
   'M.A',
-  'MBA',
+  'M.Arch',
+  'M.Des',
+  'M.Pharm',
+  'M.Ed',
+  'MFA',
+  'MPT',
+  'MD',
+  'MS',
+  'LLM',
+  'MSW',
+  'MBA (Executive)',
+  // Doctorate
   'PhD',
-  'Diploma',
+  'M.Phil',
+  'Post Doctorate',
   'Other',
 ];
 
 const VALID_FIELDS = [
+  // Computing & technology
   'Computer Science',
+  'Computer Science and Engineering',
   'Information Technology',
+  'Artificial Intelligence',
+  'AI',
+  'Artificial Intelligence and Machine Learning',
+  'Artificial Intelligence and Data Science',
+  'Machine Learning',
+  'Data Science',
+  'Data Analytics',
+  'Cyber Security',
+  'Cloud Computing',
+  'Internet of Things (IoT)',
+  'Blockchain',
+  'Robotics',
+  'Software Engineering',
+  'Computer Applications',
+  'Game Development',
+  'Web Development',
+  'Networking',
+  // Engineering
   'Electronics',
+  'Electronics and Communication',
+  'Electronics and Telecommunication',
   'Electrical',
+  'Electrical and Electronics',
+  'Instrumentation',
   'Mechanical',
+  'Mechatronics',
   'Civil',
   'Chemical',
   'Biotechnology',
+  'Biomedical Engineering',
   'Aerospace',
+  'Aeronautical',
   'Automobile',
-  'Data Science',
-  'Artificial Intelligence',
-  'Machine Learning',
-  'Cyber Security',
-  'Business Administration',
-  'Finance',
-  'Marketing',
+  'Industrial Engineering',
+  'Production Engineering',
+  'Mining Engineering',
+  'Metallurgy',
+  'Marine Engineering',
+  'Petroleum Engineering',
+  'Agricultural Engineering',
+  'Environmental Engineering',
+  'Textile Engineering',
+  'Food Technology',
+  'Architecture',
+  'Construction Management',
+  // Science
   'Mathematics',
+  'Statistics',
   'Physics',
   'Chemistry',
   'Biology',
+  'Microbiology',
+  'Biochemistry',
+  'Zoology',
+  'Botany',
+  'Geology',
+  'Environmental Science',
+  'Agriculture',
+  'Forestry',
+  'Pharmacy',
+  'Nursing',
+  'Medicine',
+  'Dentistry',
+  'Physiotherapy',
+  'Ayurveda',
+  'Homoeopathy',
+  'Veterinary Science',
+  'Nutrition and Dietetics',
+  // Business & commerce
+  'Business Administration',
+  'Finance',
+  'Accounting',
+  'Commerce',
+  'Banking and Insurance',
+  'Marketing',
+  'Human Resource Management',
+  'Operations Management',
+  'International Business',
+  'Entrepreneurship',
+  'Supply Chain Management',
+  'Business Analytics',
+  'Economics',
+  'Hotel Management',
+  'Tourism and Travel',
+  'Retail Management',
+  // Arts, humanities, law & media
+  'English',
+  'Hindi',
+  'History',
+  'Political Science',
+  'Sociology',
+  'Psychology',
+  'Philosophy',
+  'Geography',
+  'Public Administration',
+  'Social Work',
+  'Education',
+  'Law',
+  'Journalism and Mass Communication',
+  'Film and Television',
+  'Animation and Multimedia',
+  'Fine Arts',
+  'Graphic Design',
+  'Fashion Design',
+  'Interior Design',
+  'Performing Arts',
+  'Music',
+  'Library Science',
+  'Sports and Physical Education',
   'Other',
 ];
 
@@ -141,7 +283,7 @@ export default function StudentEducation({
                   onBlur={field.onBlur}
                   ariaInvalid={!!errors.collegeName || !!serverErrors.collegeName}
                   ariaDescribedBy={errors.collegeName || serverErrors.collegeName ? 'signup-college-name-error' : undefined}
-                  placeholder="e.g. IIT Bombay, LNCT Bhopal, MANIT"
+                  placeholder="Enter your college / school name"
                   className={`w-full text-black px-5 py-4 rounded-xl border ${errors.collegeName ? 'border-red-500' : 'border-[#4a3728]'
                     } focus:outline-none focus:ring-2 ${errors.collegeName ? 'focus:ring-red-500' : 'focus:ring-[#4a3728]'
                     } transition`}
@@ -156,7 +298,7 @@ export default function StudentEducation({
           <PickerModal
             id="signup-degree"
             label="Degree"
-            placeholder="Select Degree (e.g. B.Tech, MCA)"
+            placeholder="Select Degree"
             options={VALID_DEGREES}
             value={degreeValue}
             onChange={(val) => {
@@ -169,7 +311,7 @@ export default function StudentEducation({
           <PickerModal
             id="signup-field-of-study"
             label="Field of Study"
-            placeholder="Select Field of Study (e.g. Computer Science)"
+            placeholder="Select Field of Study"
             options={VALID_FIELDS}
             value={fieldOfStudyValue}
             onChange={(val) => {
