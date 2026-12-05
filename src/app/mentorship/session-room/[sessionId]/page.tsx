@@ -28,6 +28,10 @@ type LayoutMode = 'speaker' | 'grid';
 // Reconnect grace period: 2 minutes before marking participant as dropped
 const RECONNECT_GRACE_MS = 120000;
 
+// Call screens poori screen lete hain, warna site ka top navbar aur mobile bottom
+// navbar (z-50) video aur control buttons ko dhak dete hain.
+const FULL_SCREEN = { position: 'fixed', inset: 0, zIndex: 9999 } as const;
+
 // ─── helpers ──────────────────────────────────────────────────────────────────
 function initialsOf(name: string) {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
@@ -295,22 +299,28 @@ export default function SessionRoomPage() {
   const stageRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Only the mentee of a 1:1 session can review it.
-  const isMentee = (() => {
-    if (!sessionData || !currentUserId || sessionData.booking || sessionKind !== 'one-on-one') return false;
+  // Mentee = jiske naam par booking hai. session.mentorId mentor profile ki id hai
+  // (userId nahi), isliye usse role tay nahi karte.
+  const isGroupRoom =
+    sessionKind === 'group' ||
+    String(sessionData?.sessionType || '').toLowerCase().includes('group');
+  const isBookingMentee = (() => {
+    if (!sessionData || !currentUserId) return false;
     const uid = String(currentUserId);
-    const inBookings = (sessionData.bookings || []).some(
-      (b: any) => String(b.menteeId || b.bookedBy || '') === uid
+    return (
+      [...(sessionData.bookings || []), sessionData.booking].some(
+        (b: any) => !!b && String(b.menteeId || b.bookedBy || '') === uid
+      ) || String(sessionData.menteeId || '') === uid
     );
-    if (inBookings || String(sessionData.menteeId || '') === uid) return true;
-    const rawMentor = sessionData.mentorId;
-    const mentorUid =
-      rawMentor && typeof rawMentor === 'object'
-        ? String(rawMentor._id || rawMentor.userId || '')
-        : String(rawMentor || '');
-    // mentor id known and it is not me -> I am the mentee
-    return !!mentorUid && mentorUid !== uid;
   })();
+  // Only the mentee of a 1:1 session can review it.
+  const isMentee = sessionKind === 'one-on-one' && !sessionData?.booking && isBookingMentee;
+  // 1:1 room me backend sirf mentor aur mentee ko aane deta hai.
+  const isMentor = !!sessionData && !!currentUserId && !isGroupRoom && !isBookingMentee;
+
+  const [showEndConfirm, setShowEndConfirm] = useState(false);
+  const [isEnding, setIsEnding] = useState(false);
+  const [endError, setEndError] = useState<string | null>(null);
 
   const dropTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attemptRejoinRef = useRef<() => Promise<'joined' | 'ended' | 'failed' | 'busy'>>(
@@ -567,6 +577,30 @@ export default function SessionRoomPage() {
   const handleEndCall = useCallback(() => {
     setShowLeaveConfirm(true);
   }, []);
+
+  // Mentor: session sabke liye khatam karo (mentee ko socket event se pata chalta hai)
+  const handleEndSession = useCallback(async () => {
+    setIsEnding(true);
+    setEndError(null);
+    try {
+      try {
+        await SessionService.completeSession(sessionId, {
+          bookingId: bookingId || undefined,
+          wasSuccessful: true,
+        });
+      } catch (sessErr) {
+        if (!bookingId) throw sessErr;
+        await SeniorSessionService.completeBooking(sessionId, bookingId);
+      }
+      leaveRoom();
+      setShowEndConfirm(false);
+      setEndedByCheck(true);
+    } catch (err: any) {
+      setEndError(err?.message || 'Failed to end the session. Please try again.');
+    } finally {
+      setIsEnding(false);
+    }
+  }, [sessionId, bookingId, leaveRoom]);
 
   const handleGoBack = useCallback(() => {
     router.back();
@@ -837,7 +871,7 @@ export default function SessionRoomPage() {
 
   if (sessionEnded) {
     return (
-      <div style={{ display: 'flex', height: '100vh', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#1a1a1a', color: 'white', padding: 24, textAlign: 'center' }}>
+      <div style={{ ...FULL_SCREEN, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#1a1a1a', color: 'white', padding: 24, textAlign: 'center' }}>
         <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0 }}>Session ended</h1>
         <p style={{ fontSize: 14, opacity: 0.8, maxWidth: 360, margin: 0 }}>
           {sessionData.title || 'This session'} has ended, so it can’t be rejoined.
@@ -875,7 +909,7 @@ export default function SessionRoomPage() {
   if (callStatus === 'left' || callStatus === 'dropped') {
     const isDropped = callStatus === 'dropped';
     return (
-      <div style={{ display: 'flex', height: '100vh', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#1a1a1a', color: 'white', padding: 24, textAlign: 'center' }}>
+      <div style={{ ...FULL_SCREEN, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#1a1a1a', color: 'white', padding: 24, textAlign: 'center' }}>
         <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0 }}>
           {isDropped ? 'Connection lost' : 'You left the session'}
         </h1>
@@ -907,7 +941,7 @@ export default function SessionRoomPage() {
   }
 
   return (
-    <div style={{ display: 'flex', height: '100vh', flexDirection: 'column', backgroundColor: '#1a1a1a', color: 'white' }}>
+    <div style={{ ...FULL_SCREEN, display: 'flex', flexDirection: 'column', backgroundColor: '#1a1a1a', color: 'white' }}>
       {callStatus === 'reconnecting' && (
         <div style={{ backgroundColor: '#b45309', padding: '6px 24px', textAlign: 'center', fontSize: 13, flexShrink: 0 }}>
           Connection lost — reconnecting…
@@ -1133,7 +1167,7 @@ export default function SessionRoomPage() {
       </div>
 
       {/* Control bar — icon-based */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#2a2a2a', padding: '14px 24px', flexShrink: 0 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#2a2a2a', padding: '12px 8px calc(12px + env(safe-area-inset-bottom, 0px))', flexShrink: 0 }}>
         {/* Mic */}
         <CtrlBtn onClick={toggleMic} title={isMicOn ? 'Mute microphone' : 'Unmute microphone'} danger={!isMicOn}>
           {isMicOn ? <Mic size={20} /> : <MicOff size={20} />}
@@ -1174,7 +1208,72 @@ export default function SessionRoomPage() {
           <PhoneOff size={18} />
           <span>Leave</span>
         </button>
+
+        {/* End session: sirf mentor */}
+        {isMentor && (
+          <button
+            type="button"
+            onClick={() => {
+              setEndError(null);
+              setShowEndConfirm(true);
+            }}
+            style={{
+              borderRadius: 9999, padding: '10px 20px',
+              border: '1px solid #f87171', fontWeight: 600, color: '#fca5a5',
+              backgroundColor: 'transparent', cursor: 'pointer',
+            }}
+          >
+            End session
+          </button>
+        )}
       </div>
+
+      {/* End session confirmation dialog */}
+      {showEndConfirm && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.72)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 100, padding: 16,
+          }}
+        >
+          <div
+            role="dialog"
+            aria-label="End session for everyone"
+            style={{
+              backgroundColor: '#262626', borderRadius: 16, padding: 24,
+              maxWidth: 380, width: '100%', textAlign: 'center',
+              border: '1px solid rgba(255,255,255,0.12)',
+            }}
+          >
+            <h3 style={{ fontSize: 18, fontWeight: 600, margin: '0 0 8px 0' }}>End session for everyone?</h3>
+            <p style={{ fontSize: 14, opacity: 0.75, margin: '0 0 20px 0' }}>
+              The session will be marked completed and cannot be rejoined.
+            </p>
+            {endError && (
+              <p style={{ fontSize: 13, color: '#f87171', margin: '0 0 12px 0' }}>{endError}</p>
+            )}
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setShowEndConfirm(false)}
+                disabled={isEnding}
+                style={{ borderRadius: 9999, padding: '10px 20px', border: '1px solid rgba(255,255,255,0.25)', backgroundColor: 'transparent', color: '#fff', cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleEndSession}
+                disabled={isEnding}
+                style={{ borderRadius: 9999, padding: '10px 20px', border: 'none', backgroundColor: '#b91c1c', color: '#fff', fontWeight: 600, opacity: isEnding ? 0.6 : 1, cursor: 'pointer' }}
+              >
+                {isEnding ? 'Ending...' : 'End session'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Leave confirmation dialog */}
       {showLeaveConfirm && (
