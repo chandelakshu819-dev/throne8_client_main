@@ -25,6 +25,8 @@ import {
 
 import StudyGroupNotificationService from "@/lib/api/studyGroupNotification.service";
 import { getSocket } from "@/core/realtime/socket.client";
+import BrandWordmark from "@/shared/uiComponents/BrandWordmark";
+import { HOME_PATH } from "@/config/launch";
 
 type SidebarAction = "filter" | "create";
 
@@ -82,9 +84,10 @@ const SidebarContent = memo(function SidebarContent({
 }: SidebarContentProps) {
   return (
     <>
-      {/* Close button - only visible on mobile.
-          The "Throne8" logo now lives in the top nav bar, not in the sidebar. */}
-      <div className="lg:hidden flex justify-end mb-4 flex-shrink-0">
+      {/* Mobile-only header: Throne8 logo on the left, close button on the right.
+          On desktop the logo already lives in the top nav bar. */}
+      <div className="lg:hidden mb-4 flex flex-shrink-0 items-center justify-between border-b border-[#e0d8cf] pb-3">
+        <BrandWordmark href={HOME_PATH} />
         <button
           onClick={onCloseMobile}
           className="p-2 hover:bg-black/5 rounded-lg transition-colors"
@@ -283,13 +286,13 @@ const StudySidebar = () => {
 
   return (
     <>
-      {/* MOBILE TOGGLE BUTTON - sits below the fixed top nav */}
+      {/* MOBILE TOGGLE BUTTON - top-left of the fixed top nav (replaces the old main-menu button) */}
       <button
         onClick={() => setIsMobileSidebarOpen(true)}
-        className="lg:hidden fixed top-3 right-4 z-[51] flex h-10 w-10 items-center justify-center bg-[#4a3728] text-white rounded-xl shadow-md hover:bg-[#5a4738] active:scale-95 transition"
+        className="lg:hidden fixed top-3 left-3 z-[51] flex h-10 w-10 items-center justify-center rounded-lg bg-transparent text-[#4a3728] hover:bg-[#EFE3D8] active:bg-[#EFE3D8] transition-colors"
         aria-label="Open sidebar"
       >
-        <Menu size={22} />
+        <Menu size={28} strokeWidth={2.2} />
       </button>
 
       {/* OVERLAY - Mobile & Tablet only */}

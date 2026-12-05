@@ -97,6 +97,8 @@ const ProfileNavbar: React.FC<ProfileNavbarProps> = ({
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   // Mentorship pages par avatar dropdown band (Sign Out wahan Navigation me alag button hai)
   const isMentorshipRoute = !!pathname?.startsWith("/mentorship");
+  // Study pages: the top-left slot belongs to the StudySidebar toggle button
+  const isStudyRoute = !!pathname?.startsWith("/study");
   // Dashboard pages: mobile pe sirf dashboard ka apna header dikhe, global nav nahi
   const hideOnMobile = OWN_MOBILE_HEADER_PREFIXES.some((p) =>
     pathname?.startsWith(p)
@@ -106,8 +108,9 @@ const ProfileNavbar: React.FC<ProfileNavbarProps> = ({
   const dashboardMenu = useDashboardMenuState();
   const showDashboardMenuButton = isMentorshipRoute && dashboardMenu.registered;
   // Mentorship pages par main menu hata diya: wahi items neeche bottom nav me hain
-  // aur Sign Out avatar dropdown me hai. Baaki pages par purana hamburger as-is.
-  const showMainMenuButton = !isMentorshipRoute;
+  // aur Sign Out avatar dropdown me hai. Study pages par bhi hata diya: wahan sidebar button hai.
+  // Baaki pages par purana hamburger as-is.
+  const showMainMenuButton = !isMentorshipRoute && !isStudyRoute;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isProfilePanelOpen, setIsProfilePanelOpen] = useState(false);
@@ -327,6 +330,8 @@ const ProfileNavbar: React.FC<ProfileNavbarProps> = ({
                 </button>
               </div>
               )}
+              {/* Study pages: keep the 40px slot free for the StudySidebar toggle button (fixed at top-left) */}
+              {isStudyRoute && <div className="w-10 lg:hidden" aria-hidden="true" />}
               <div className="flex-shrink-0">
                 <BrandWordmark href={isMentorshipRoute ? "/mentorship" : HOME_PATH} />
               </div>
