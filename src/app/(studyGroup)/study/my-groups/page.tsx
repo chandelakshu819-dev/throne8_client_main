@@ -8,7 +8,7 @@ import {
   UserPlus, Settings, LogOut, MoreVertical, Target, TrendingUp,
   Award, MessageCircle, Bell, Search, Filter, ChevronRight, X,
   Trash2, Edit, CheckCircle, ChevronDown,
-  Check, ArrowRight, Layers, Compass, Send
+  Check, ArrowRight, Layers, Compass, Send, Eye, EyeOff
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/core/store/store.hooks";
 import { updateGroup, deleteGroup, leaveGroup, selectMyGroups, selectMyGroupsLoading, selectGroupMembers, selectGroupMembersLoading, selectPendingRequests, selectPendingRequestsLoading, selectRespondToRequestLoading, selectAttendanceStatus, selectAttendancePercentage, selectUserStreak } from "@/hooks/studyGroup/features/groups/groupsSlice";
@@ -20,6 +20,9 @@ import StudyGroupService, { GroupCategory, GroupVisibility, MyRequestsResponse }
 import { useGroupData } from "@/features/study-group/hooks/useGroupData";
 import { Group, SettingsModalProps } from "@/features/study-group/interface";
 import { STUDY_PAGE_WRAP } from "@/features/study-group/constants/pageLayout";
+// Same member-avatar pieces the Groups page card uses (adjust the path if your folder differs)
+import { MembersButton } from "@/features/studyGroup/components/GroupMembers";
+import { useMemberProfiles, resolveProfile } from "@/features/studyGroup/components/useMemberProfiles";
 
 
 
@@ -765,6 +768,59 @@ const SettingsModal: React.FC<SettingsModalProps & { initialTab?: string }> = ({
   );
 };
 
+
+// ─── Shared pieces (same look as the Groups page cards) ───────────────────────
+const StatTile: React.FC<{ Icon: React.ElementType; v: React.ReactNode; l: string; small?: boolean }> = ({ Icon, v, l, small }) => (
+  <div className="flex items-center gap-2 rounded-xl border border-[#efe7dc] bg-[#faf6f0]/90 px-2.5 py-2.5">
+    <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-[#8b7355]/10 text-[#6b5847]">
+      <Icon className="h-3.5 w-3.5" />
+    </span>
+    <div className="min-w-0">
+      <p
+        className={
+          small
+            ? 'truncate text-xs font-semibold leading-none text-[#745f4e]'
+            : 'text-sm font-bold leading-none text-[#3a2a1e] tabular-nums'
+        }
+      >
+        {v}
+      </p>
+      <p className="mt-0.5 truncate text-[11px] font-medium text-[#745f4e]">{l}</p>
+    </div>
+  </div>
+);
+
+const IconBadge: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <div title={title} className="rounded-lg border border-[#e6ddd3] bg-white p-1 text-[#6b5847]">
+    {children}
+  </div>
+);
+
+const CapacityBar: React.FC<{ joined: number; capacity: number }> = ({ joined, capacity }) => {
+  const spotsLeft = capacity - joined;
+  const isFull = spotsLeft <= 0;
+  const isFilling = capacity > 0 && joined / capacity > 0.7;
+  const spotsColor = isFull ? 'text-red-700' : spotsLeft <= 5 ? 'text-orange-700' : 'text-emerald-800';
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between text-[11px]">
+        <span className="font-medium text-[#6b5847] tabular-nums">
+          {joined}/{capacity} joined
+        </span>
+        <span className={`font-semibold tabular-nums ${spotsColor}`}>
+          {isFull ? 'Full' : `${spotsLeft} spots left`}
+        </span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#ede4d9]">
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${isFilling ? 'bg-[#8b6f47]' : 'bg-[#6b5847]'}`}
+          style={{ width: `${capacity > 0 ? Math.min((joined / capacity) * 100, 100) : 0}%` }}
+        />
+      </div>
+    </div>
+  );
+};
+
 // ─── GroupCard ────────────────────────────────────────────────
 interface GroupCardProps {
   userId: string;
@@ -778,10 +834,16 @@ interface GroupCardProps {
   onOpenClick: (group: Group) => void;   // Open button → confirmation popup
 }
 
-const GroupCard: React.FC<GroupCardProps> = memo(function GroupCard({ userId, group, timerStats, groupStudyTime, attendancePercent, onEditClick, onDeleteClick, onSelect, onOpenClick }) {
+const GroupCard: React.FC<GroupCardProps> = memo(function GroupCard({ userId, group: groupProp, onEditClick, onDeleteClick, onSelect, onOpenClick }) {
+  const group: any = groupProp;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [headerImgFailed, setHeaderImgFailed] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const isLeader = isGroupLeader(group, userId);
+
+  // Same lookups the Groups page card uses
+  const { getUserInfo } = useGroupData() as any;
+  const previewMembers = useMemberProfiles(group.memberPreview ?? [], getUserInfo);
 
   // close the menu on outside click / Escape
   useEffect(() => {
@@ -798,195 +860,185 @@ const GroupCard: React.FC<GroupCardProps> = memo(function GroupCard({ userId, gr
     };
   }, [menuOpen]);
 
-  const studyHoursValue = groupStudyTime ? `${(groupStudyTime / 3600).toFixed(1)}h` : '—';
-  const studyTimeProgress =
-    groupStudyTime && group.goalHours > 0
-      ? Math.min(100, Math.round(((groupStudyTime / 3600) / group.goalHours) * 100))
-      : 0;
-  const attendanceValue = attendancePercent ? `${attendancePercent.toFixed(1)}%` : '—';
-  const attendanceProgress = Math.min(100, Math.max(0, attendancePercent ?? 0));
-  const memberCount = group.currentMemberCount ?? group.members ?? 0;
+  // Leader name + photo (awaited lookup, same as the Groups card)
+  const [leaderInfo, setLeaderInfo] = useState<{ name: string; avatar?: string } | null>(null);
+  useEffect(() => {
+    if (!group.leaderId || typeof getUserInfo !== 'function') return;
+    let cancelled = false;
+    Promise.resolve(getUserInfo(group.leaderId))
+      .then((info: any) => {
+        if (cancelled || !info) return;
+        setLeaderInfo({
+          name: info.name && info.name !== 'Unknown User' ? info.name : '',
+          avatar: info.avatar || info.profilePicture || info.image || undefined,
+        });
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [group.leaderId]);
+
+  let fallback: any = null;
+  try { fallback = group.leaderId ? resolveProfile(group.leaderId, getUserInfo) : null; } catch { fallback = null; }
+  const adminName: string = leaderInfo?.name || fallback?.name || '';
+  const adminAvatar: string | undefined =
+    leaderInfo?.avatar || fallback?.avatar || fallback?.profilePicture || fallback?.image || undefined;
+
+  useEffect(() => { setHeaderImgFailed(false); }, [adminAvatar]);
+
+  const subtitle = isLeader
+    ? 'Led by you'
+    : adminName ? `Led by ${adminName}` : group.category || 'Study group';
+
+  const memberCount: number = group.currentMemberCount ?? group.members ?? 0;
+  const capacity: number = group.capacity ?? 0;
+  const cameraOn = group.cameraRequired ?? group.cameraOn;
+  const hasDescription = !!group.description?.trim();
 
   return (
     <article
+      role="button"
+      tabIndex={0}
+      aria-label={`View details of ${group.title}`}
       onClick={() => onSelect(group)}
-      className="group relative flex h-full flex-col rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_12px_-4px_rgba(74,55,40,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8b7355]/75 hover:shadow-[0_14px_30px_-12px_rgba(74,55,40,0.2)] cursor-pointer"
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onSelect(group);
+        }
+      }}
+      className="group flex h-full w-full cursor-pointer flex-col rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_10px_-4px_rgba(74,55,40,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#cbb8a4] hover:shadow-[0_10px_24px_-8px_rgba(74,55,40,0.14)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#8b6f47]"
     >
-      {/* Card Header */}
-      <div className="rounded-t-2xl border-b border-[#e8dfd5] bg-gradient-to-br from-[#fbf7f2] via-[#f6ede5] to-[#f1e6da] px-4 sm:px-5 pt-4 pb-3.5">
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#3a2a1e] break-words leading-snug">
-                {group.title}
-              </h3>
-              {isLeader && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#4a3728] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white shadow-sm flex-shrink-0">
-                  <Crown size={10} />
-                  Creator
-                </span>
-              )}
+      {/* Compact header */}
+      <div className="rounded-t-2xl border-b border-[#efe7dc] bg-[#faf6f0]/80 px-3 py-2.5">
+        <div className="flex items-center gap-2.5">
+          {adminAvatar && !headerImgFailed ? (
+            <img
+              src={adminAvatar}
+              alt={adminName || group.title}
+              onError={() => setHeaderImgFailed(true)}
+              className="h-9 w-9 flex-shrink-0 rounded-full border border-[#d8cbbd] object-cover"
+            />
+          ) : (
+            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#4a3728] text-xs font-bold text-white">
+              {(group.title || 'G').charAt(0).toUpperCase()}
             </div>
-            <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-[#6b5847] line-clamp-2 min-h-[2.25rem]">
-              {group.description || 'No description added yet.'}
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="truncate text-[15px] font-bold tracking-tight text-[#3a2a1e]">{group.title}</h3>
+              <div className="flex shrink-0 items-center gap-1">
+                <IconBadge title={group.visibility === 'public' ? 'Public group' : 'Private group'}>
+                  {group.visibility === 'public' ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                </IconBadge>
+                <IconBadge title={cameraOn ? 'Camera required' : 'Camera optional'}>
+                  {cameraOn ? <Camera className="h-3 w-3" /> : <CameraOff className="h-3 w-3" />}
+                </IconBadge>
+
+                {/* Three-dot menu (creator only) */}
+                {isLeader && (
+                  <div ref={menuRef} className="relative">
+                    <button
+                      type="button"
+                      aria-label="Group options"
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpen}
+                      onClick={(e) => { e.stopPropagation(); setMenuOpen((v) => !v); }}
+                      className="flex h-[26px] w-[26px] items-center justify-center rounded-lg text-[#6b5847] transition-colors hover:bg-[#e4d9cd] hover:text-[#3a2a1e]"
+                    >
+                      <MoreVertical size={15} />
+                    </button>
+                    {menuOpen && (
+                      <div
+                        role="menu"
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute right-0 top-8 z-20 w-36 overflow-hidden rounded-xl border border-[#e6ddd3] bg-white py-1 shadow-xl"
+                      >
+                        <button
+                          role="menuitem"
+                          type="button"
+                          onClick={() => { setMenuOpen(false); onEditClick(group); }}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-[#4a3728] transition-colors hover:bg-[#f6ede8]"
+                        >
+                          <Edit size={14} /> Edit
+                        </button>
+                        <button
+                          role="menuitem"
+                          type="button"
+                          onClick={() => { setMenuOpen(false); onDeleteClick(group); }}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
+                        >
+                          <Trash2 size={14} /> Delete
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-[#6b5847]">
+              <Award className="h-3 w-3 flex-shrink-0 text-[#8b7355]" />
+              <span className="truncate">{subtitle}</span>
             </p>
           </div>
+        </div>
+      </div>
 
-          {/* Three-dot menu (creator only) */}
-          {isLeader && (
-            <div ref={menuRef} className="relative flex-shrink-0">
-              <button
-                type="button"
-                aria-label="Group options"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                onClick={(e) => { e.stopPropagation(); setMenuOpen((v) => !v); }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#6b5847] transition-colors hover:bg-[#e4d9cd] hover:text-[#3a2a1e]"
-              >
-                <MoreVertical size={17} />
-              </button>
-              {menuOpen && (
-                <div
-                  role="menu"
-                  onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 top-9 z-20 w-36 overflow-hidden rounded-xl border border-[#e6ddd3] bg-white py-1 shadow-xl"
-                >
-                  <button
-                    role="menuitem"
-                    type="button"
-                    onClick={() => { setMenuOpen(false); onEditClick(group); }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-[#4a3728] transition-colors hover:bg-[#f6ede8]"
-                  >
-                    <Edit size={14} /> Edit
-                  </button>
-                  <button
-                    role="menuitem"
-                    type="button"
-                    onClick={() => { setMenuOpen(false); onDeleteClick(group); }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
-                  >
-                    <Trash2 size={14} /> Delete
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+      {/* Body */}
+      <div className="flex flex-1 flex-col gap-2.5 px-3 pb-3 pt-2.5">
+        <p
+          className={`line-clamp-2 min-h-[1rem] text-xs leading-snug ${
+            hasDescription ? 'text-[#6b5847]' : 'italic text-[#a8998a]'
+          }`}
+        >
+          {hasDescription ? group.description : 'No description yet'}
+        </p>
+
+        {/* Avatars + members popup (its own clicks must not open the details popup) */}
+        <div className="flex flex-wrap items-center gap-x-2.5">
+          <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+            <MembersButton
+              groupName={group.title}
+              members={previewMembers}
+              memberCount={memberCount}
+              avatarSize={24}
+              canViewAll={true}
+              cacheKey={group.groupId}
+              fetchMembers={() => StudyGroupService.getGroupMembers(group.groupId)}
+              resolveProfile={(id: string) => resolveProfile(id, getUserInfo)}
+            />
+          </div>
         </div>
 
-        {/* Category, Visibility & Camera Badges */}
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
-            {group.category}
-          </span>
-          {group.visibility === 'public' ? (
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
-              <Globe size={11} className="text-[#8b7355]" />
-              Public
-            </span>
+        {/* Compact stats */}
+        <div className="grid grid-cols-2 gap-2">
+          <StatTile Icon={Clock} v={`${group.goalHours}h`} l="Goal" />
+          {group.attendanceRequired ? (
+            <StatTile
+              Icon={TrendingUp}
+              v={`${group.minAttendancePercent ?? group.attendanceAvg ?? 0}%`}
+              l="Attendance"
+            />
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#d8cbbd] bg-[#f4ece3] px-2 py-0.5 text-[11px] font-semibold text-[#5c4636]">
-              <Lock size={11} className="text-[#8b7355]" />
-              Private
-            </span>
+            <StatTile Icon={TrendingUp} v="Optional" l="Attendance" small />
           )}
-          <span className="inline-flex items-center gap-1 rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
-            {group.cameraRequired ? (
-              <Camera size={11} className="text-[#8b7355]" />
-            ) : (
-              <CameraOff size={11} className="text-[#9c8777]" />
-            )}
-            Camera {group.cameraRequired ? 'On' : 'Off'}
-          </span>
         </div>
-      </div>
 
-      {/* 4-Column Metrics */}
-      <div className="grid grid-cols-4 gap-2 border-b border-[#efe7de] px-4 sm:px-5 py-3.5">
-        {[
-          { Icon: Users, v: memberCount, l: 'Members' },
-          { Icon: Target, v: `${group.goalHours}h`, l: 'Daily Goal' },
-          { Icon: TrendingUp, v: group.streak ?? '—', l: 'Streak' },
-          { Icon: Award, v: group.rank ? `#${group.rank}` : '—', l: 'Rank' },
-        ].map(({ Icon, v, l }) => (
-          <div
-            key={l}
-            className="flex flex-col items-center justify-center rounded-xl border border-[#efe7de] bg-[#faf7f4] px-1.5 py-2 text-center"
-          >
-            <div className="flex items-center justify-center gap-1 text-[#3a2a1e]">
-              <Icon size={13} className="flex-shrink-0 text-[#8b7355]" />
-              <span className="text-sm sm:text-[15px] font-bold tabular-nums leading-none">{v}</span>
-            </div>
-            <span className="mt-1 max-w-full truncate text-[10px] sm:text-[11px] font-medium text-[#6b5847] leading-none">
-              {l}
-            </span>
-          </div>
-        ))}
-      </div>
+        {/* Capacity bar */}
+        <CapacityBar joined={memberCount} capacity={capacity} />
 
-      {/* Progress Section */}
-      <div className="flex-1 space-y-2.5 px-4 sm:px-5 py-3.5">
-        {[
-          {
-            l: 'Study Time',
-            v: studyHoursValue,
-            p: studyTimeProgress,
-            barClass: 'bg-gradient-to-r from-[#8b7355] to-[#6b5847]',
-          },
-          {
-            l: 'Attendance',
-            v: attendanceValue,
-            p: attendanceProgress,
-            barClass: 'bg-gradient-to-r from-[#a68967] to-[#4a3728]',
-          },
-        ].map(({ l, v, p, barClass }) => (
-          <div key={l}>
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#4a3728]">{l}</span>
-              <span className="font-bold tabular-nums text-[#6b5847]">{v}</span>
-            </div>
-            <div
-              className="h-1.5 w-full overflow-hidden rounded-full bg-[#efe7de]"
-              role="progressbar"
-              aria-valuenow={Math.round(p)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={l}
-            >
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${barClass}`}
-                style={{ width: `${p}%` }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Card Footer */}
-      <div className="mt-auto flex items-center justify-between gap-3 rounded-b-2xl border-t border-[#efe7de] bg-[#fdfaf7] px-4 sm:px-5 py-3">
-        <div className="flex min-w-0 items-center gap-1.5 text-[11px] sm:text-xs text-[#6b5847]">
-          <Clock size={12} className="flex-shrink-0 text-[#8b7355]" />
-          <span className="truncate">
-            {group.lastActive
-              ? `Active ${group.lastActive}`
-              : group.updatedAt
-                ? `Updated ${new Date(group.updatedAt).toLocaleDateString()}`
-                : 'Recently active'}
-          </span>
-        </div>
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onOpenClick(group); }}
-          className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-xl bg-[#4a3728] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-150 hover:bg-[#3a2a1e] hover:shadow active:scale-[0.98]"
+          className="mt-auto w-full rounded-xl border border-[#4a3728]/30 bg-[#faf6f0] py-2 text-[13px] font-semibold text-[#4a3728] transition-all duration-150 hover:border-[#4a3728] hover:bg-[#4a3728] hover:text-white"
         >
           Open Group
-          <ArrowRight size={13} className="transition-transform duration-150 group-hover:translate-x-0.5" />
         </button>
       </div>
     </article>
   );
 });
 
-// ─── RequestedGroupCard (pending join requests) ───────────────
 // ─── RequestedGroupCard (pending join requests) ───────────────
 const RequestedGroupCard: React.FC<{
   request: MyRequestsResponse;
@@ -995,117 +1047,87 @@ const RequestedGroupCard: React.FC<{
   onCancel: (groupId: string) => void;
 }> = ({ request, group, cancelling, onCancel }) => {
   const known = !!group && !group._missing;
-  const memberCount = group?.currentMemberCount ?? group?.members ?? 0;
+  const memberCount: number = group?.currentMemberCount ?? group?.members ?? 0;
+  const capacity: number = group?.capacity ?? 0;
   const message = request.message?.trim();
-
-  const metrics = [
-    { Icon: Users, v: known ? `${memberCount}/${group.capacity ?? '—'}` : '—', l: 'Members' },
-    { Icon: Target, v: known && group.goalHours ? `${group.goalHours}h` : '—', l: 'Daily Goal' },
-    { Icon: TrendingUp, v: '—', l: 'Streak' },
-    { Icon: Award, v: '—', l: 'Rank' },
-  ];
+  const title: string = known ? group.title : 'Private group';
+  const hasDescription = known && !!group.description?.trim();
+  const cameraOn = known ? (group.cameraRequired ?? group.cameraOn) : false;
 
   return (
-    <article className="group relative flex h-full flex-col rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_12px_-4px_rgba(74,55,40,0.08)]">
-      {/* Card Header */}
-      <div className="rounded-t-2xl border-b border-[#e8dfd5] bg-gradient-to-br from-[#fbf7f2] via-[#f6ede5] to-[#f1e6da] px-4 sm:px-5 pt-4 pb-3.5">
-        <div className="flex items-start justify-between gap-2.5">
+    <article className="group flex h-full w-full flex-col rounded-2xl border border-[#e6ddd3] bg-white shadow-[0_2px_10px_-4px_rgba(74,55,40,0.08)]">
+      {/* Compact header */}
+      <div className="rounded-t-2xl border-b border-[#efe7dc] bg-[#faf6f0]/80 px-3 py-2.5">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#4a3728] text-xs font-bold text-white">
+            {title.charAt(0).toUpperCase()}
+          </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-base sm:text-[17px] font-bold tracking-tight text-[#3a2a1e] break-words leading-snug">
-              {known ? group.title : 'Private group'}
-            </h3>
-            <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-[#6b5847] line-clamp-2 min-h-[2.25rem]">
-              {known
-                ? (group.description || 'No description added yet.')
-                : 'Group details are not available yet.'}
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="truncate text-[15px] font-bold tracking-tight text-[#3a2a1e]">{title}</h3>
+              {known && (
+                <div className="flex shrink-0 gap-1">
+                  <IconBadge title={group.visibility === 'public' ? 'Public group' : 'Private group'}>
+                    {group.visibility === 'public' ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                  </IconBadge>
+                  <IconBadge title={cameraOn ? 'Camera required' : 'Camera optional'}>
+                    {cameraOn ? <Camera className="h-3 w-3" /> : <CameraOff className="h-3 w-3" />}
+                  </IconBadge>
+                </div>
+              )}
+            </div>
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-[#6b5847]">
+              <Award className="h-3 w-3 flex-shrink-0 text-[#8b7355]" />
+              <span className="truncate">{known ? group.category || 'Study group' : 'Details not available yet'}</span>
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="flex flex-1 flex-col gap-2.5 px-3 pb-3 pt-2.5">
+        <p
+          className={`line-clamp-2 min-h-[1rem] text-xs leading-snug ${
+            hasDescription ? 'text-[#6b5847]' : 'italic text-[#a8998a]'
+          }`}
+        >
+          {hasDescription ? group.description : known ? 'No description yet' : 'Group details are not available yet.'}
+        </p>
+
+        <div>
           <span
             title="Waiting for the group leader"
-            className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700"
+            className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700"
           >
-            <Clock size={10} /> Pending approval
+            <Clock className="h-3 w-3" /> Pending approval
           </span>
         </div>
 
-        {/* Category, Visibility & Camera Badges */}
-        {known && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
-              {group.category}
-            </span>
-            {group.visibility === 'public' ? (
-              <span className="inline-flex items-center gap-1 rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
-                <Globe size={11} className="text-[#8b7355]" />
-                Public
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-md border border-[#d8cbbd] bg-[#f4ece3] px-2 py-0.5 text-[11px] font-semibold text-[#5c4636]">
-                <Lock size={11} className="text-[#8b7355]" />
-                Private
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#e0d6cb] bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#4a3728]">
-              {group.cameraRequired ? (
-                <Camera size={11} className="text-[#8b7355]" />
-              ) : (
-                <CameraOff size={11} className="text-[#9c8777]" />
-              )}
-              Camera {group.cameraRequired ? 'On' : 'Off'}
-            </span>
-          </div>
-        )}
-      </div>
+        <div className="grid grid-cols-2 gap-2">
+          <StatTile Icon={Clock} v={known && group.goalHours ? `${group.goalHours}h` : '—'} l="Goal" />
+          {known && group.attendanceRequired ? (
+            <StatTile Icon={TrendingUp} v={`${group.minAttendancePercent ?? group.attendanceAvg ?? 0}%`} l="Attendance" />
+          ) : (
+            <StatTile Icon={TrendingUp} v={known ? 'Optional' : '—'} l="Attendance" small />
+          )}
+        </div>
 
-      {/* 4-Column Metrics */}
-      <div className="grid grid-cols-4 gap-2 border-b border-[#efe7de] px-4 sm:px-5 py-3.5">
-        {metrics.map(({ Icon, v, l }) => (
-          <div
-            key={l}
-            className="flex flex-col items-center justify-center rounded-xl border border-[#efe7de] bg-[#faf7f4] px-1.5 py-2 text-center"
-          >
-            <div className="flex items-center justify-center gap-1 text-[#3a2a1e]">
-              <Icon size={13} className="flex-shrink-0 text-[#8b7355]" />
-              <span className="text-sm sm:text-[15px] font-bold tabular-nums leading-none">{v}</span>
-            </div>
-            <span className="mt-1 max-w-full truncate text-[10px] sm:text-[11px] font-medium text-[#6b5847] leading-none">
-              {l}
-            </span>
-          </div>
-        ))}
-      </div>
+        {known && capacity > 0 && <CapacityBar joined={memberCount} capacity={capacity} />}
 
-      {/* Progress Section (empty until the request is approved) */}
-      <div className="flex-1 space-y-2.5 px-4 sm:px-5 py-3.5">
-        {['Study Time', 'Attendance'].map((l) => (
-          <div key={l} className="opacity-60">
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#4a3728]">{l}</span>
-              <span className="font-bold tabular-nums text-[#6b5847]">—</span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#efe7de]" />
-          </div>
-        ))}
         {message && (
-          <p className="pt-0.5 text-xs italic text-[#6b5847] line-clamp-2">
-            &ldquo;{message}&rdquo;
-          </p>
+          <p className="line-clamp-2 text-xs italic text-[#6b5847]">&ldquo;{message}&rdquo;</p>
         )}
-      </div>
 
-      {/* Card Footer */}
-      <div className="mt-auto flex items-center justify-between gap-3 rounded-b-2xl border-t border-[#efe7de] bg-[#fdfaf7] px-4 sm:px-5 py-3">
-        <div className="flex min-w-0 items-center gap-1.5 text-[11px] sm:text-xs text-[#6b5847]">
-          <Send size={12} className="flex-shrink-0 text-[#8b7355]" />
-          <span className="truncate">
-            Requested {new Date(request.createdAt).toLocaleDateString()}
-          </span>
+        <div className="mt-auto flex items-center gap-1 pt-1 text-[11px] text-[#745f4e]">
+          <Send className="h-3 w-3 flex-shrink-0" />
+          <span className="truncate">Requested {new Date(request.createdAt).toLocaleDateString()}</span>
         </div>
+
         <button
           type="button"
           onClick={() => onCancel(request.groupId)}
           disabled={cancelling}
-          className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-600 shadow-sm transition-all duration-150 hover:bg-red-50 active:scale-[0.98] disabled:opacity-60"
+          className="w-full rounded-xl border border-amber-200 bg-amber-50 py-2 text-[13px] font-semibold text-amber-700 transition-all duration-150 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-60"
         >
           {cancelling ? 'Cancelling…' : 'Cancel request'}
         </button>
@@ -1541,7 +1563,7 @@ export default function MyGroups() {
         {/* Groups Grid */}
         {activeTab === 'requested' ? (
           requestedCards.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
               {requestedCards.map((r) => (
                 <RequestedGroupCard
                   key={r.joinRequestId}
@@ -1564,7 +1586,7 @@ export default function MyGroups() {
             </div>
           )
         ) : myGroupsLoading && groups.length === 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 animate-pulse" aria-label="Loading your groups">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 animate-pulse" aria-label="Loading your groups">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="overflow-hidden rounded-2xl border border-[#e6ddd3] bg-white">
                 <div className="border-b border-[#efe7de] bg-[#f8f2ec] p-4 sm:p-5 space-y-2.5">
@@ -1593,7 +1615,7 @@ export default function MyGroups() {
             ))}
           </div>
         ) : filteredGroups.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
             {filteredGroups.map((group) => (
               <GroupCard
                 key={group.groupId}

@@ -1,3 +1,5 @@
+//src/features/studyGroup/components/GroupMembers.tsx
+
 "use client";
 /**
  * GroupMembers.tsx
