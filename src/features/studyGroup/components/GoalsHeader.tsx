@@ -117,6 +117,17 @@ export default function GoalsHeader() {
       );
       return;
     }
+    // Put the new goal on today's card straight away if today is inside its dates
+    const created = res?.payload;
+    if (created?.goalId) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const start = parseLocalDate(data.startDate ?? created.startDate);
+      const end = parseLocalDate(data.endDate ?? created.endDate);
+      if (start <= today && end >= today) {
+        dispatch(addGoalToDay({ goal: created, day: toDateKey(today) }));
+      }
+    }
     dispatch(fetchGoalStatsThunk({ force: true }));
     setIsCreateOpen(false);
   };
@@ -228,18 +239,18 @@ export default function GoalsHeader() {
       </div>
 
       {/* Summary */}
-      <div className="mb-8 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-2 sm:mb-8 sm:gap-3 lg:grid-cols-4">
         {tiles.map(({ label, value, Icon, tint, progress }: any) => (
           <div
             key={label}
-            className="flex items-center gap-3 rounded-xl border border-[#e0d8cf] bg-white p-3 shadow-sm transition-shadow hover:shadow-md sm:p-4"
+            className="flex items-center gap-2.5 rounded-2xl border border-[#e8dfd5] bg-white p-2.5 shadow-sm sm:gap-3 sm:p-4"
           >
-            <div className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg sm:h-10 sm:w-10 ${tint}`}>
+            <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${tint}`}>
               <Icon size={20} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-lg font-bold tabular-nums text-[#4a3728] sm:text-xl">{value}</div>
-              <div className="text-xs text-[#6b5847] sm:text-sm">{label}</div>
+              <div className="truncate text-base font-bold tabular-nums text-[#4a3728] sm:text-xl">{value}</div>
+              <div className="truncate text-xs text-[#6b5847] sm:text-sm">{label}</div>
               {progress !== null && progress !== undefined && (
                 <div
                   className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#efe6dc]"
@@ -261,9 +272,11 @@ export default function GoalsHeader() {
       </div>
 
       {/* Goal cards */}
-      <h2 className="mb-3 text-lg font-bold text-[#4a3728]">
-        All goals{" "}
-        <span className="text-sm font-normal text-[#6b5847]">({goals.length})</span>
+      <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-[#4a3728]">
+        All goals
+        <span className="rounded-full bg-[#efe6dc] px-2 py-0.5 text-xs font-semibold text-[#6b5847]">
+          {goals.length}
+        </span>
       </h2>
       <GoalBoard
         goals={goals}

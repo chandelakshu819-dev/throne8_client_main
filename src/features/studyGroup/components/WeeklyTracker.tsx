@@ -117,10 +117,22 @@ export default function WeeklyTracker() {
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={(e) => handleDrop(e, date)}
-        className={`flex min-h-[220px] flex-col rounded-xl border p-3 transition-colors ${
+        className={`${single ? 'min-h-[200px]' : 'h-[280px]'} flex flex-col rounded-xl border p-3 transition-colors ${
           isToday ? 'border-2 border-[#4a3728] bg-[#faf6f1]' : 'border-[#e0d8cf] bg-white'
         }`}
       >
+        {single ? (
+          <div className="mb-3 flex items-center justify-between border-b border-[#f0e9e0] pb-2">
+            <div className="text-sm font-bold text-[#4a3728]">
+              {day}, {date.getDate()} {date.toLocaleString('en', { month: 'short' })}
+            </div>
+            {isToday && (
+              <span className="rounded-full bg-[#4a3728] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                Today
+              </span>
+            )}
+          </div>
+        ) : (
         <div className="mb-3 border-b border-[#f0e9e0] pb-2 text-center">
           <div className="text-xs font-semibold uppercase tracking-wide text-[#6b5847]">{DAY_SHORT[i]}</div>
           <div className="text-xl font-bold text-[#4a3728]">{date.getDate()}</div>
@@ -130,8 +142,9 @@ export default function WeeklyTracker() {
             </span>
           )}
         </div>
+        )}
 
-        <div className="flex flex-1 flex-col gap-2">
+        <div className={`flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-0.5 ${single ? 'max-h-64' : ''}`}>
           {dayGoals.map((goal) => {
             const color = typeof goal.color === 'string' && goal.color ? goal.color : '#4a3728';
             return (
@@ -189,8 +202,9 @@ export default function WeeklyTracker() {
 
         {/* Add a goal to this day */}
         {pickerDay === day ? (
-          <div className="mt-2 rounded-lg border border-[#d4c4b5] bg-white p-1 shadow-md">
+          <div className="mt-2 flex-shrink-0 rounded-lg border border-[#d4c4b5] bg-white p-1 shadow-md">
             <p className="px-2 py-1 text-xs font-semibold text-[#6b5847]">Add which goal?</p>
+            <div className="max-h-32 overflow-y-auto">
             {available.length === 0 ? (
               <p className="px-2 py-1.5 text-xs text-[#6b5847]">
                 {allGoals.length === 0 ? 'Create a goal first.' : 'All your goals are already on this day.'}
@@ -207,6 +221,7 @@ export default function WeeklyTracker() {
                 </button>
               ))
             )}
+            </div>
             <button
               onClick={() => setPickerDay(null)}
               className="mt-1 w-full rounded-md px-2 py-1 text-xs text-[#6b5847] hover:bg-[#f6ede8]"
@@ -217,7 +232,7 @@ export default function WeeklyTracker() {
         ) : (
           <button
             onClick={() => setPickerDay(day)}
-            className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-[#d4c4b5] py-2 text-xs font-medium text-[#6b5847] transition-colors hover:border-[#8b7355] hover:bg-[#faf6f1] hover:text-[#4a3728]"
+            className="mt-2 flex w-full flex-shrink-0 items-center justify-center gap-1 rounded-lg border border-dashed border-[#d4c4b5] py-2 text-xs font-medium text-[#6b5847] transition-colors hover:border-[#8b7355] hover:bg-[#faf6f1] hover:text-[#4a3728]"
           >
             <Plus size={14} />
             Add goal
@@ -229,12 +244,15 @@ export default function WeeklyTracker() {
 
   return (
     <div className="w-full">
-      <div className="rounded-xl border border-[#e0d8cf] bg-white/60 p-4 sm:p-5">
+      <div className="rounded-xl border border-[#e0d8cf] bg-white/60 p-3 sm:p-5">
 
         <h2 className="text-lg font-bold text-[#4a3728]">Weekly plan</h2>
-        <p className="mb-4 mt-1 text-sm text-[#6b5847]">
+        <p className="mb-4 mt-1 hidden text-sm text-[#6b5847] sm:block">
           Choose which days you will work on each goal. Drag a goal card onto a day, or press{' '}
           <span className="font-semibold">Add goal</span>. Click a goal in a day to log hours.
+        </p>
+        <p className="mb-3 mt-1 text-sm text-[#6b5847] sm:hidden">
+          Pick a day, tap <span className="font-semibold">Add goal</span>, and tap a goal to log hours.
         </p>
 
         {/* Week navigation */}
@@ -247,7 +265,7 @@ export default function WeeklyTracker() {
             <ChevronLeft size={16} /> <span className="hidden sm:inline">Prev week</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
             <span className="text-sm font-bold text-[#4a3728]">{weekLabel}</span>
             {weekOffset !== 0 && (
               <button
@@ -275,7 +293,7 @@ export default function WeeklyTracker() {
 
         {/* Phones and tablets: day picker + the chosen day */}
         <div className="xl:hidden">
-          <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+          <div className="mb-3 grid grid-cols-7 gap-1">
             {DAYS.map((day, i) => {
               const isToday = weekOffset === 0 && day === todayName;
               const selected = mobileDay === day;
@@ -284,23 +302,25 @@ export default function WeeklyTracker() {
                 <button
                   key={day}
                   onClick={() => setMobileDay(day)}
-                  className={`flex-shrink-0 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                  aria-pressed={selected}
+                  aria-label={`${day} ${weekDates[i].getDate()}`}
+                  className={`flex flex-col items-center rounded-lg py-1.5 transition-colors ${
                     selected
                       ? 'bg-[#4a3728] text-white'
-                      : 'border border-[#d4c4b5] bg-white text-[#4a3728]'
+                      : isToday
+                        ? 'border border-[#4a3728] bg-white text-[#4a3728]'
+                        : 'border border-[#e0d8cf] bg-white text-[#4a3728]'
                   }`}
                 >
-                  {DAY_SHORT[i]} {weekDates[i].getDate()}
-                  {isToday && !selected && <span className="ml-1 text-[#8b7355]">•</span>}
-                  {count > 0 && (
-                    <span
-                      className={`ml-1.5 rounded-full px-1.5 text-xs ${
-                        selected ? 'bg-white/20' : 'bg-[#f6ede8]'
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  )}
+                  <span className={`text-[10px] font-semibold uppercase ${selected ? 'text-white/80' : 'text-[#6b5847]'}`}>
+                    {String(DAY_SHORT[i]).slice(0, 3)}
+                  </span>
+                  <span className="text-base font-bold leading-tight">{weekDates[i].getDate()}</span>
+                  <span
+                    className={`mt-0.5 h-1 w-1 rounded-full ${
+                      count > 0 ? (selected ? 'bg-white' : 'bg-[#8b7355]') : 'bg-transparent'
+                    }`}
+                  />
                 </button>
               );
             })}
